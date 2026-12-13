@@ -8,6 +8,16 @@ routing for use in interactive diagram editors.
 Documentation is available for libavoid through Doxygen.  Install Doxygen and
 run it in the libavoid directory to generate documentation for the interface.
 
+See PERFORMANCE.md for how to measure routing performance, where a transaction
+spends its time, and what was changed to remove the quadratic parts of it.
+
+The routing parameter pinChoiceConnectorLimit caps how much work the router does
+when it chooses connection pins by crossing count: it is the number of
+connectors examined, and the number of trial reroutes made, in one transaction.
+The default is 16, and 0 switches that pass off; raise it for diagrams with many
+connectors that have several equal cost pins.  PERFORMANCE.md explains what the
+pass does, when it is worth turning on, and what it costs.
+
 libavoid is written and maintained by Michael Wybrow, a member of the 
 Adaptive Diagrams and Documents lab at Monash University, Australia.
 

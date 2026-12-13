@@ -95,7 +95,8 @@ check_PROGRAMS = \
 	pinChoiceOption01 \
 	fixedRoute01 \
 	corneroverlap01 \
-	reallyslowrouting
+	reallyslowrouting \
+	scaling01
 
 # problem_SOURCES = problem.cpp
 
@@ -239,6 +240,8 @@ corneroverlap01_SOURCES = corneroverlap01.cpp
 reallyslowrouting_SOURCES = reallyslowrouting.cpp
 
 fixedRoute01_SOURCES = fixedRoute01.cpp
+
+scaling01_SOURCES = scaling01.cpp
 
 TESTS = $(check_PROGRAMS)
 

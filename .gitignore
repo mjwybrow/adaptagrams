@@ -2,4 +2,5 @@
 .vscode
 .idea
 build/
-
+build_rel/
+history/

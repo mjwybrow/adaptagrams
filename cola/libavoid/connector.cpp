@@ -1390,14 +1390,14 @@ int PtOrder::positionFor(const size_t dim, const ConnRef *conn)
         sort(dim);
     }
 
-    // Just return position from the sorted list.
-    size_t i = 0;
-    for ( ; i < sortedConnVector[dim].size(); ++i)
+    // Just return position from the sorted list, through the index built by
+    // sort(): scanning the list for every comparison made the sorts during
+    // nudging quadratic in the number of connectors meeting at a point.
+    std::unordered_map<const ConnRef *, int>::const_iterator found =
+            sortedIndex[dim].find(conn);
+    if (found != sortedIndex[dim].end())
     {
-        if (sortedConnVector[dim][i].second == conn)
-        {
-            return (int) i;
-        }
+        return found->second;
     }
     return -1;
 }
@@ -1405,18 +1405,21 @@ int PtOrder::positionFor(const size_t dim, const ConnRef *conn)
 
 size_t PtOrder::insertPoint(const size_t dim, const PtConnPtrPair& pointPair)
 {
-    // Is this connector bendpoint already inserted?
-    size_t i = 0;
-    for ( ; i < nodes[dim].size(); ++i)
+    // Is this connector bendpoint already inserted?  The lookup is by
+    // connector, and points can hold hundreds of connectors, so keep an index
+    // rather than scanning: the scans made this quadratic in the group size.
+    std::unordered_map<const ConnRef *, size_t>::const_iterator found =
+            nodeIndex[dim].find(pointPair.second);
+    if (found != nodeIndex[dim].end())
     {
-        if (nodes[dim][i].second == pointPair.second)
-        {
-            return i;
-        }
+        return found->second;
     }
     // Not found, insert.
     nodes[dim].push_back(pointPair);
-    return nodes[dim].size() - 1;
+    const size_t index = nodes[dim].size() - 1;
+    nodeIndex[dim].insert(std::make_pair(
+            (const ConnRef *)pointPair.second, index));
+    return index;
 }
 
 void PtOrder::addPoints(const size_t dim, const PtConnPtrPair& arg1, 
@@ -1496,6 +1499,7 @@ void PtOrder::sort(const size_t dim)
         queue.pop();
 
         // Insert node k into the sorted list
+        sortedIndex[dim][nodes[dim][k].second] = (int)sortedConnVector[dim].size();
         sortedConnVector[dim].push_back(nodes[dim][k]);
 
         // Remove all edges leaving node k:
@@ -1825,9 +1829,21 @@ void ConnectorCrossings::countForSegment(size_t cIndex, const bool finalSegment)
 
     // Allocate arrays for computing shared paths.
     // Don't use dynamic array due to portablity issues.
+    //
+    // The arrays never hold more than min(poly_size, conn.size()) entries,
+    // which is a handful for the routes compared here, so keep them on the
+    // stack and only fall back to the heap for a large polygon.  This function
+    // is called once per segment of every overlapping pair of connectors when
+    // building the nudging order info, so two allocations per call used to
+    // dominate that phase (issue #39).
+    static const size_t STACK_POINTS = 16;
+    Avoid::Point *c_stack[STACK_POINTS];
+    Avoid::Point *p_stack[STACK_POINTS];
     size_t max_path_size = std::min(poly_size, conn.size());
-    Avoid::Point **c_path = new Avoid::Point*[max_path_size];
-    Avoid::Point **p_path = new Avoid::Point*[max_path_size];
+    Avoid::Point **c_path = (max_path_size <= STACK_POINTS) ?
+            c_stack : new Avoid::Point*[max_path_size];
+    Avoid::Point **p_path = (max_path_size <= STACK_POINTS) ?
+            p_stack : new Avoid::Point*[max_path_size];
     size_t size = 0;
 
     for (size_t j = ((polyIsConn) ? 1 : 0); j < poly_size; ++j)
@@ -1836,6 +1852,19 @@ void ConnectorCrossings::countForSegment(size_t cIndex, const bool finalSegment)
         Avoid::Point& b2 = poly.ps[j];
         //db_printf("b1: %g %g\n", b1.x, b1.y);
         //db_printf("b2: %g %g\n", b2.x, b2.y);
+
+        // Segments whose bounding boxes do not even touch cannot cross or
+        // share a path, so skip the geometry for them.  The comparisons are
+        // strict so that segments that merely touch are still considered;
+        // this matters because the tests below treat coincident endpoints
+        // specially, and coincident points always share a box.
+        if (((std::max(a1.x, a2.x) < std::min(b1.x, b2.x)) ||
+             (std::max(b1.x, b2.x) < std::min(a1.x, a2.x))) ||
+            ((std::max(a1.y, a2.y) < std::min(b1.y, b2.y)) ||
+             (std::max(b1.y, b2.y) < std::min(a1.y, a2.y))))
+        {
+            continue;
+        }
 
         size = 0;
 
@@ -2509,8 +2538,14 @@ void ConnectorCrossings::countForSegment(size_t cIndex, const bool finalSegment)
     //db_printf("crossingcount %d %d\n", crossingCount, crossingFlags);
 
     // Free shared path memory.
-    delete[] c_path;
-    delete[] p_path;
+    if (c_path != c_stack)
+    {
+        delete[] c_path;
+    }
+    if (p_path != p_stack)
+    {
+        delete[] p_path;
+    }
 }
 
 
