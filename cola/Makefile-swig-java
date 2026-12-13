@@ -1,72 +1,172 @@
-OSNAME:=$(shell uname -s | sed 's/_.*//')
+# Build the Java bindings for the cola libraries with SWIG.
+#
+#   make -f Makefile-swig-java            native library and adaptagrams.jar
+#   make -f Makefile-swig-java check      also load the library from Java
+#   make -f Makefile-swig-java config     show what was detected
+#   make -f Makefile-swig-java clean
+#
+# Run it in the cola directory, after the libraries have been built, i.e. after
+#
+#   ./configure && make
+#
+# which produces the archives this links against (lib*/.libs/lib*.a).  The
+# native libraries are linked statically into the JNI library, so the result is
+# self contained: no LD_LIBRARY_PATH or DYLD_LIBRARY_PATH is needed, and on
+# Windows the generated bindings load it themselves (see adaptagrams.i).
+#
+# Everything is written under $(OUTDIR), so the source tree stays clean.
+#
+# On JDK 24 and later, loading a native library from an unnamed module prints a
+# warning about restricted native access.  The check below still passes; adding
+# --enable-native-access=ALL-UNNAMED to the java command silences it, but that
+# option does not exist on older JDKs, so it is not passed by default.
+#
+# Anything here can be overridden, for example:
+#
+#   make -f Makefile-swig-java JAVA_HOME=/opt/jdk-21 CXXFLAGS="-O2 -std=c++17"
+#   make -f Makefile-swig-java LIBS="../build/libcola.a ../build/libavoid.a ..."
 
-ifeq ($(OSNAME),Darwin)
-	CPPFLAGS =
-	CXXFLAGS += -std=c++11
-	# Change path to JDK
-	# JAVA_INCLUDE = -I/System/Library/Frameworks/JavaVM.framework/Headers
-	JAVA_INCLUDE = -I/Library/Java/JavaVirtualMachines/temurin-8.jdk/Contents/Home/include \
-					-I/Library/Java/JavaVirtualMachines/temurin-8.jdk/Contents/Home/include/darwin
-	# LINK = $(CXX) $(CXXFLAGS) -dynamiclib -framework JavaVM -o adaptagrams.dylib
-	LINK = $(CXX) $(CXXFLAGS) -dynamiclib -o adaptagrams.dylib
-else 
-	# Some make versions say only one else per if statment.
-	ifeq ($(OSNAME),Linux)
-		CPPFLAGS = -fPIC
-		# Change path to JDK
-		JAVA_INCLUDE = -I/usr/lib/jvm/java-8-openjdk-amd64/include \
-						-I/usr/lib/jvm/java-8-openjdk-amd64/include/linux
-		LINK = $(CXX) $(CXXFLAGS) -shared -o adaptagrams.so
-	else 
-		ifeq ($(OSNAME),MINGW32)
-			CPPFLAGS =
-			# Change path to JDK
-			JAVA_INCLUDE = -I"/c/Program Files/Java/jdk-1.8/include" \
-							-I"/c/Program File/Java/jdk-1.8/include/win32"
-			# Building with MinGW
-			LINK = $(CXX) $(CXXFLAGS) -Wl,--add-stdcall-alias -shared -o adaptagrams.dll
-		else
-			ifeq ($(OSNAME),MINGW64)
-				CPPFLAGS =
-				# Change path to JDK
-				JAVA_INCLUDE = -I"/c/Program Files/Java/jdk-1.8/include" \
-								-I"/c/Program Files/Java/jdk-1.8/include/win32"
-				# Building with MSYS2
-				LINK = $(CXX) $(CXXFLAGS) -Wl,--add-stdcall-alias -static-libgcc -static-libstdc++ -static -lpthread -shared -o adaptagrams.dll
-			endif
-		endif
-	endif
+OUTDIR ?= build-java
+
+SWIG ?= swig
+CXX ?= c++
+CXXFLAGS ?= -O2 -std=c++11
+JAVA ?= java
+JAVAC ?= javac
+JARTOOL ?= jar
+
+# Extra defines passed to SWIG.  USE_ASSERT_EXCEPTIONS makes libavoid turn its
+# internal assertions into Java exceptions, which is what the bindings were
+# written against.
+SWIG_DEFS ?= -DUSE_ASSERT_EXCEPTIONS
+
+# The archives to link.  These are the libtool outputs of the autotools build
+# described above; override LIBS to link against libraries built elsewhere (for
+# example the archives a CMake build writes into its top level directory).
+LIBS ?= libcola/.libs/libcola.a libtopology/.libs/libtopology.a \
+        libavoid/.libs/libavoid.a libvpsc/.libs/libvpsc.a \
+        libdialect/.libs/libdialect.a
+
+# --- Platform ---------------------------------------------------------------
+
+UNAME_S := $(shell uname -s 2>/dev/null)
+ifeq ($(UNAME_S),)
+    $(error cannot determine the platform: uname -s failed)
 endif
 
-all: adaptagrams jar
+ifneq (,$(findstring Darwin,$(UNAME_S)))
+    PLATFORM := darwin
+    JNI_SUBDIR := darwin
+    SHARED_EXT := dylib
+    LIB_PREFIX := lib
+    SHARED_FLAGS := -dynamiclib
+    PIC := -fPIC
+else ifneq (,$(findstring Linux,$(UNAME_S)))
+    PLATFORM := linux
+    JNI_SUBDIR := linux
+    SHARED_EXT := so
+    LIB_PREFIX := lib
+    SHARED_FLAGS := -shared
+    PIC := -fPIC
+else
+    # MINGW32_NT, MINGW64_NT, MSYS_NT and CYGWIN_NT all mean Windows here.
+    PLATFORM := windows
+    JNI_SUBDIR := win32
+    SHARED_EXT := dll
+    LIB_PREFIX :=
+    SHARED_FLAGS := -shared
+    # Only 32 bit MinGW needs the stdcall name aliases; JNI uses cdecl on 64 bit.
+    ifneq (,$(findstring MINGW32,$(UNAME_S)))
+        SHARED_FLAGS += -Wl,--add-stdcall-alias
+    endif
+    SHARED_FLAGS += -static-libgcc -static-libstdc++
+    PIC :=
+endif
 
-swig-worked: clean adaptagrams.i
-	mkdir -p java/src/org/adaptagrams
-	mkdir -p java/build/org/adaptagrams
-	# Use Swig version 3
-	swig -DUSE_ASSERT_EXCEPTIONS -c++ -java -package org.adaptagrams -outdir java/src/org/adaptagrams adaptagrams.i
-	touch swig-worked
+ifeq ($(PLATFORM),windows)
+    CLASSPATH_SEP := ;
+else
+    CLASSPATH_SEP := :
+endif
 
-adaptagrams_wrap.o: swig-worked
-	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -I. $(JAVA_INCLUDE) -c adaptagrams_wrap.cxx
+# --- JDK --------------------------------------------------------------------
 
-adaptagrams: adaptagrams_wrap.o
-	$(LINK) adaptagrams_wrap.o libcola/.libs/libcola.a libtopology/.libs/libtopology.a libavoid/.libs/libavoid.a libvpsc/.libs/libvpsc.a libdialect/.libs/libdialect.a
+# Ask the JDK on PATH where it lives, so a JDK 8 era path does not have to be
+# edited by hand each time.  Override JAVA_HOME to use a different JDK.
+JAVA_HOME ?= $(shell $(JAVAC) -J-XshowSettings:properties -version 2>&1 | \
+        awk -F'= *' '/java\.home/ { print $$2; exit }')
 
-jar: swig-worked
-	javac -d java/build/ java/src/org/adaptagrams/*.java
-	jar cf adaptagrams.jar -C java/build/ .
-	jar uf adaptagrams.jar -C java/src/ .
+ifneq ($(JAVA_HOME),)
+    JAVA_INCLUDE := -I"$(JAVA_HOME)/include" -I"$(JAVA_HOME)/include/$(JNI_SUBDIR)"
+else
+    $(warning JAVA_HOME is not set and the JDK could not be located; \
+             pass JAVA_HOME=... to override.)
+    JAVA_INCLUDE :=
+endif
 
-realclean: clean
+# --- Outputs ----------------------------------------------------------------
 
-clean: mostlyclean
-	rm -f adaptagrams.so adaptagrams.dylib adaptagrams.so
+JAVA_SRC      := $(OUTDIR)/src
+JAVA_CLASSES  := $(OUTDIR)/classes
+SWIG_STAMP    := $(OUTDIR)/.swig-done
+WRAPPER       := $(OUTDIR)/adaptagrams_wrap.cxx
+WRAPPER_OBJ   := $(OUTDIR)/adaptagrams_wrap.o
+NATIVE_LIB    := $(OUTDIR)/$(LIB_PREFIX)adaptagrams.$(SHARED_EXT)
+JARFILE       := $(OUTDIR)/adaptagrams.jar
 
-mostlyclean:
-	rm -f swig-worked
-	rm -f adaptagrams_wrap.o adaptagrams_wrap.cxx adaptagrams.jar
-	rm -rf java/*
+# The bindings load "adaptagrams", so the library has to be findable by name:
+# java.library.path for the check below, and the jar on the classpath.
+NATIVE_LIB_DIR := $(abspath $(OUTDIR))
 
-.PHONY: all clean mostlyclean realclean
+# --- Rules ------------------------------------------------------------------
 
+all: $(NATIVE_LIB) $(JARFILE)
+
+config:
+	@echo "platform      : $(PLATFORM) ($(UNAME_S))"
+	@echo "java home     : $(if $(JAVA_HOME),$(JAVA_HOME),NOT FOUND - set JAVA_HOME)"
+	@echo "swig          : $(SWIG)"
+	@echo "native library: $(NATIVE_LIB)"
+	@echo "jar           : $(JARFILE)"
+
+$(SWIG_STAMP): adaptagrams.i
+	mkdir -p $(JAVA_SRC)
+	$(SWIG) -c++ -java -package org.adaptagrams $(SWIG_DEFS) \
+	        -I. -outdir $(JAVA_SRC) -o $(WRAPPER) adaptagrams.i
+	touch $@
+
+# The wrapper is written by the stamp rule above, so depend on the stamp rather
+# than on the generated file: make would otherwise look for a rule to build the
+# wrapper on its own.
+$(WRAPPER_OBJ): $(SWIG_STAMP)
+	$(CXX) $(CXXFLAGS) $(PIC) -I. $(JAVA_INCLUDE) -c $(WRAPPER) -o $@
+
+$(NATIVE_LIB): $(WRAPPER_OBJ)
+	$(CXX) $(SHARED_FLAGS) -o $@ $(WRAPPER_OBJ) $(LIBS)
+
+$(JARFILE): $(SWIG_STAMP)
+	mkdir -p $(JAVA_CLASSES)
+	$(JAVAC) -d $(JAVA_CLASSES) `find $(JAVA_SRC) -name '*.java'`
+	$(JARTOOL) cf $@ -C $(JAVA_CLASSES) .
+
+# Loading the JNI class runs the library's static initialiser, which loads the
+# native library and calls swig_module_init().  That fails with
+# UnsatisfiedLinkError if the bindings are not packaged correctly, so this is
+# the cheapest end to end check of the build.
+check: all
+	mkdir -p $(OUTDIR)/check
+	printf '%s\n' \
+	  'public class Smoke {' \
+	  '    public static void main(String[] args) throws Exception {' \
+	  '        Class.forName("org.adaptagrams.adaptagramsJNI");' \
+	  '        System.out.println("adaptagrams native library loaded");' \
+	  '    }' \
+	  '}' > $(OUTDIR)/check/Smoke.java
+	$(JAVAC) -cp $(JARFILE) -d $(OUTDIR)/check $(OUTDIR)/check/Smoke.java
+	$(JAVA) -cp "$(JARFILE)$(CLASSPATH_SEP)$(OUTDIR)/check" \
+	        -Djava.library.path=$(NATIVE_LIB_DIR) Smoke
+
+clean:
+	rm -rf $(OUTDIR)
+
+.PHONY: all config check clean
