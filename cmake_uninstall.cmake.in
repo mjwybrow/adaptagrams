@@ -1,0 +1,56 @@
+# Removes the files that "cmake --install" recorded in install_manifest.txt, and
+# afterwards the directories that are left empty by doing so.
+#
+# This is run by the "uninstall" target created in CMakeLists.txt, because CMake
+# has no uninstall target of its own.
+
+if(NOT EXISTS "@CMAKE_BINARY_DIR@/install_manifest.txt")
+    message(FATAL_ERROR
+        "Cannot find the install manifest: @CMAKE_BINARY_DIR@/install_manifest.txt\n"
+        "Install this build directory first, for example with \"cmake --install .\".")
+endif()
+
+file(READ "@CMAKE_BINARY_DIR@/install_manifest.txt" _manifest)
+string(REGEX REPLACE "\n" ";" _files "${_manifest}")
+
+set(_dirs "")
+foreach(_file IN LISTS _files)
+    if(NOT _file)
+        continue()
+    endif()
+    set(_path "$ENV{DESTDIR}${_file}")
+    if(IS_SYMLINK "${_path}" OR EXISTS "${_path}")
+        message(STATUS "Uninstalling: ${_path}")
+        file(REMOVE "${_path}")
+        get_filename_component(_dir "${_path}" DIRECTORY)
+        list(APPEND _dirs "${_dir}")
+    else()
+        message(STATUS "Already uninstalled: ${_path}")
+    endif()
+endforeach()
+
+# Remove the directories that are empty now, deepest first, and keep going up
+# while the parent is empty as well.  The walk stops at the first directory that
+# still has something in it, so anything else living in the same installation
+# prefix is left untouched.
+if(_dirs)
+    list(REMOVE_DUPLICATES _dirs)
+    list(SORT _dirs)
+    list(REVERSE _dirs)
+    foreach(_dir IN LISTS _dirs)
+        set(_current "${_dir}")
+        while(_current AND EXISTS "${_current}")
+            file(GLOB _leftover "${_current}/*")
+            if(_leftover)
+                break()
+            endif()
+            get_filename_component(_parent "${_current}" DIRECTORY)
+            if(NOT _parent OR _parent STREQUAL _current)
+                break()
+            endif()
+            message(STATUS "Removing empty directory: ${_current}")
+            file(REMOVE_RECURSE "${_current}")
+            set(_current "${_parent}")
+        endwhile()
+    endforeach()
+endif()

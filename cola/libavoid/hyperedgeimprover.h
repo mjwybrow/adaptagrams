@@ -29,6 +29,8 @@
 #include <set>
 #include <list>
 
+#include "libavoid/dllexport.h"
+
 
 namespace Avoid {
 
@@ -48,7 +50,7 @@ typedef std::set<JunctionRef *> JunctionSet;
 typedef std::list<ConnRef *> ConnRefList;
 typedef std::list<JunctionRef *> JunctionRefList;
 
-class HyperedgeImprover
+class AVOID_EXPORT HyperedgeImprover
 {
 public:
     // Constructor.

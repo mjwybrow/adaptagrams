@@ -52,19 +52,22 @@ class ShapeConnectionPin;
 class ConnRef;
 typedef std::list<ShapeRef *> ShapeRefList;
 
-//! @brief  Describes the type of transformation that has been applied to a
-//!         shape having its transformConnectionPinPositions() method called.
+//! @brief  Describes the type of transformation that is to be applied to a
+//!         shape, as passed to its transformConnectionPinPositions() method.
+//!
+//! Rotations are clockwise in libavoid's coordinate system, where the Y axis
+//! points downwards (as for SVG).
 enum ShapeTransformationType 
 {
-    //! @brief  The shape has been rotated clockwise by 90 degrees.
+    //! @brief  The shape is to be rotated clockwise by 90 degrees.
     TransformationType_CW90       = 0,
-    //! @brief  The shape has been rotated clockwise by 180 degrees.
+    //! @brief  The shape is to be rotated clockwise by 180 degrees.
     TransformationType_CW180      = 1,
-    //! @brief  The shape has been rotated clockwise by 270 degrees.
+    //! @brief  The shape is to be rotated clockwise by 270 degrees.
     TransformationType_CW270      = 2,
-    //! @brief  The shape has been flipped horizontally in the X-dimension.
+    //! @brief  The shape is to be flipped horizontally in the X-dimension.
     TransformationType_FlipX      = 3,
-    //! @brief  The shape has been flipped vertically in the Y-dimension.
+    //! @brief  The shape is to be flipped vertically in the Y-dimension.
     TransformationType_FlipY      = 4
 };
 
@@ -135,6 +138,15 @@ class AVOID_EXPORT ShapeRef : public Obstacle
         
         //! @brief  Adjusts all of the shape's connection pin positions and 
         //!         visibility directions for a given transformation type.
+        //!
+        //! Call this before giving the transformed geometry to the shape, for
+        //! example before the Router::moveShape() call that applies the
+        //! transformation.  The new pin offsets are derived from the current
+        //! (pre-transformation) polygon: absolute offsets are mirrored within
+        //! the shape's bounding box, and for a non-square shape the bounding
+        //! box of the transformed shape has its width and height exchanged.
+        //! Calling this after the shape has been moved gives wrong pin
+        //! positions for pins with absolute offsets.
         //!
         //! @param[in]  transform  A ShapeTransformationType specifying the 
         //!                        type of transform to be applied to all 

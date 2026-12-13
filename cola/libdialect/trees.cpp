@@ -749,13 +749,18 @@ void Tree::addConstraints(Graph &G, bool alignRoot) {
     // Prepare functions and constants based on our growth direction.
     bool isVertical = Compass::isVerticalCard(m_growthDir);
     // Function to compare Nodes by their transverse coordinate:
-    std::function<bool(Node_SP, Node_SP)> transCoordCmp = isVertical ?
-                [](const Node_SP &a, const Node_SP &b)->bool{ return a->getCentre().x < b->getCentre().x; } :
-                [](const Node_SP &a, const Node_SP &b)->bool{ return a->getCentre().y < b->getCentre().y; } ;
+    // Note: each branch is explicitly converted to the std::function type.  Two
+    // lambda expressions have distinct closure types, so without the conversion
+    // the conditional operator has no common type to settle on (MSVC rejects
+    // this with C2446).
+    typedef std::function<bool(Node_SP, Node_SP)> NodeCmp;
+    NodeCmp transCoordCmp = isVertical ?
+                NodeCmp([](const Node_SP &a, const Node_SP &b)->bool{ return a->getCentre().x < b->getCentre().x; }) :
+                NodeCmp([](const Node_SP &a, const Node_SP &b)->bool{ return a->getCentre().y < b->getCentre().y; }) ;
     // Funciton to compare Nodes by their axial dimension:
-    std::function<bool(Node_SP, Node_SP)> axialMeasureCmp = isVertical ?
-                [](const Node_SP &a, const Node_SP &b)->bool{ return a->getDimensions().second < b->getDimensions().second; } :
-                [](const Node_SP &a, const Node_SP &b)->bool{ return a->getDimensions().first < b->getDimensions().first; } ;
+    NodeCmp axialMeasureCmp = isVertical ?
+                NodeCmp([](const Node_SP &a, const Node_SP &b)->bool{ return a->getDimensions().second < b->getDimensions().second; }) :
+                NodeCmp([](const Node_SP &a, const Node_SP &b)->bool{ return a->getDimensions().first < b->getDimensions().first; }) ;
     // The direction in which to separate Nodes belonging to a common rank:
     CardinalDir intraRankSepDir = isVertical ? CardinalDir::EAST : CardinalDir::SOUTH;
     // The direction in which to separate Nodes belonging to neighbouring ranks:
@@ -861,9 +866,10 @@ void Tree::addBufferNodesAndConstraints(Graph &G, NodesById &bufferNodes) {
     // Pads on outsides of ranks:
     bool isVertical = Compass::isVerticalCard(m_growthDir);
     // Function to compare Nodes by their transverse coordinate:
-    std::function<bool(Node_SP, Node_SP)> transCoordCmp = isVertical ?
-                [](const Node_SP &a, const Node_SP &b)->bool{ return a->getCentre().x < b->getCentre().x; } :
-                [](const Node_SP &a, const Node_SP &b)->bool{ return a->getCentre().y < b->getCentre().y; } ;
+    typedef std::function<bool(Node_SP, Node_SP)> NodeCmp;
+    NodeCmp transCoordCmp = isVertical ?
+                NodeCmp([](const Node_SP &a, const Node_SP &b)->bool{ return a->getCentre().x < b->getCentre().x; }) :
+                NodeCmp([](const Node_SP &a, const Node_SP &b)->bool{ return a->getCentre().y < b->getCentre().y; }) ;
     for (auto it = std::next(m_nodesByRank.begin()); it != m_nodesByRank.end(); ++it) {
         Nodes rank = *it;
         std::sort(rank.begin(), rank.end(), transCoordCmp);

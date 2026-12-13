@@ -1,3 +1,10 @@
+# Do not add the default -I. to the compile lines.  This directory contains a
+# header called io.h, and on Windows the system <sys/stat.h> includes <io.h>:
+# with -I. in front of the system paths, that include picked up this io.h
+# instead of the system one and broke the build.  Sources here include their
+# own headers as "libdialect/xxx.h", which libdialect_la_CPPFLAGS resolves.
+DEFAULT_INCLUDES =
+
 EXTRA_DIST=libdialect.pc.in
 lib_LTLIBRARIES = libdialect.la
 libdialect_la_CPPFLAGS = -I$(top_srcdir) -I$(includedir)/libdialect -fPIC

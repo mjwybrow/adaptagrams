@@ -255,7 +255,12 @@ class AVOID_EXPORT ConnEnd
         ConnRef *m_conn_ref;    // The parent connector.
         
         // The pin to which the ConnEnd is attached.
-        ShapeConnectionPin *m_active_pin;  
+        ShapeConnectionPin *m_active_pin;
+
+        // When set, only this pin is offered as a candidate for the next route
+        // of the connector.  Router::improvePinChoice() uses this to route with
+        // one specific pin, and clears it again straight afterwards.
+        ShapeConnectionPin *m_forced_pin;
 };
 
 

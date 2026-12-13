@@ -50,7 +50,53 @@ fi
 AC_SUBST(AM_LDFLAGS)
 
 #AC_CHECK_LIB(cairomm-1.0,cairo_create)
-PKG_CHECK_MODULES(CAIROMM,cairomm-1.0,cairomm=yes,cairomm=no)
+#
+# cairomm is optional.  PKG_CHECK_MODULES() comes from pkg-config's pkg.m4, and
+# on some setups (macOS with a Homebrew pkg-config and the system autoconf,
+# say) that file is not in aclocal's search path.  autoconf then leaves the
+# macro unexpanded, and the only symptom is a syntax error in the generated
+# configure script (issue #53).  Check that the macro exists before using it,
+# and carry on without cairomm if it does not.
+m4_ifdef([PKG_PROG_PKG_CONFIG],
+[
+    PKG_PROG_PKG_CONFIG
+
+    # Only cairomm-1.0 used to be looked for, but current distributions ship
+    # cairomm-1.16 and cairomm-1.14 as well, so try those first (issue #49).
+    PKG_CHECK_MODULES([CAIROMM], [cairomm-1.16], [cairomm=yes],
+        [PKG_CHECK_MODULES([CAIROMM], [cairomm-1.14], [cairomm=yes],
+            [PKG_CHECK_MODULES([CAIROMM], [cairomm-1.0], [cairomm=yes],
+                [cairomm=no])])])
+],
+[
+    AC_MSG_WARN([pkg-config macros (pkg.m4) not found, so cairomm cannot be detected and CairoMM support will be disabled; install pkg-config or add its share/aclocal directory to ACLOCAL_PATH])
+    cairomm=no
+])
+
+if test "x$cairomm" = "xyes"; then
+    # Newer cairomm releases (1.16 and later, built on sigc++-3.0) need C++14
+    # or C++17, while this project is built with -std=gnu++11.  Detecting the
+    # library is therefore not enough: check that its headers really compile
+    # with the flags in use, and keep the previous behaviour (no CairoMM code)
+    # if they do not.  Re-run configure with CXXFLAGS="-std=c++17" to enable
+    # them.
+    AC_LANG_PUSH([C++])
+    AC_MSG_CHECKING([whether cairomm headers compile with the current C++ flags])
+    save_CXXFLAGS="$CXXFLAGS"
+    CXXFLAGS="$CXXFLAGS $CAIROMM_CFLAGS"
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <cairomm/context.h>]], [[]])],
+        [cairomm_compiles=yes],
+        [cairomm_compiles=no])
+    CXXFLAGS="$save_CXXFLAGS"
+    AC_MSG_RESULT([$cairomm_compiles])
+    AC_LANG_POP([C++])
+
+    if test "x$cairomm_compiles" != "xyes"; then
+        AC_MSG_WARN([cairomm was found but its headers do not compile with the current C++ flags (cairomm 1.16 and later need C++14/17, this build uses gnu++11); CairoMM support disabled, reconfigure with CXXFLAGS="-std=gnu++17" to enable it])
+        cairomm=no
+    fi
+fi
+
 if test "x$cairomm" = "xyes"; then
 	AC_DEFINE(HAVE_CAIROMM, 1, [Enable CairoMM code])
 fi

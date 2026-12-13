@@ -61,7 +61,7 @@ class CmpNodesInDim;
 
 typedef std::set<HyperedgeTreeNode *, CmpNodesInDim> OrderedHENodeSet;
 
-struct HyperedgeTreeNode
+struct AVOID_EXPORT HyperedgeTreeNode
 {
     HyperedgeTreeNode();
     ~HyperedgeTreeNode();
@@ -93,7 +93,7 @@ struct HyperedgeTreeNode
     bool visited;
 };
 
-struct HyperedgeTreeEdge
+struct AVOID_EXPORT HyperedgeTreeEdge
 {
     HyperedgeTreeEdge(HyperedgeTreeNode *node1, HyperedgeTreeNode *node2,
             ConnRef *conn);
@@ -128,7 +128,7 @@ struct HyperedgeTreeEdge
 typedef std::map<VertInf *, HyperedgeTreeNode *> VertexNodeMap;
 
 
-class CmpNodesInDim
+class AVOID_EXPORT CmpNodesInDim
 {
     public:
         CmpNodesInDim(const size_t dim);

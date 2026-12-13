@@ -6,6 +6,24 @@
 /* File : adaptagrams.i */
 %module(directors="1") adaptagrams
 
+#ifdef SWIGJAVA
+/* Load the native library when the generated JNI class is first used.
+ * SWIG does not emit this itself, so without it the first call into the
+ * library fails with UnsatisfiedLinkError for swig_module_init() and the
+ * caller has to remember to call System.loadLibrary("adaptagrams") first.
+ */
+%pragma(java) jniclasscode=%{
+    static {
+        try {
+            System.loadLibrary("adaptagrams");
+        } catch (UnsatisfiedLinkError e) {
+            System.err.println("Could not load the adaptagrams native library: " + e);
+            throw e;
+        }
+    }
+%}
+#endif
+
 /* Allow target language to subclass and implement virtual methods for
  * these classes.
  */
@@ -215,6 +233,25 @@ class ColaException {
 
 %include "libdialect/commontypes.h"
 
+/* The %shared_ptr declarations have to come before the %template
+ * instantiations below: SWIG only records std::shared_ptr<T> as a smart
+ * pointer to a wrapped class, and the instantiations of std::vector<T> and
+ * std::map<K, T> then use the nice proxy types instead of opaque SWIGTYPE
+ * classes.  When they came after the templates, DialectNodeLookup.get()
+ * returned SWIGTYPE_p_std__shared_ptrT_dialect__Node_t in Java.
+ */
+%shared_ptr(dialect::Node)
+%shared_ptr(dialect::GhostNode)
+%shared_ptr(dialect::PeeledNode)
+%shared_ptr(dialect::Graph)
+%shared_ptr(dialect::Tree)
+%shared_ptr(dialect::Side)
+%shared_ptr(dialect::Nexus)
+%shared_ptr(dialect::Face)
+%shared_ptr(dialect::FaceSet)
+%shared_ptr(dialect::TreePlacement)
+%shared_ptr(dialect::Chain)
+
 %template(Chars) std::vector<char>;
 %template(Unsigneds) std::vector<unsigned>;
 %template(Doubles) std::vector<double>;
@@ -238,8 +275,21 @@ class ColaException {
 %template(TreePtrs) std::vector<std::shared_ptr<dialect::Tree>>;
 %template(ChainPtrs) std::vector<std::shared_ptr<dialect::Chain>>;
 %template(DialectNodes) std::vector<std::shared_ptr<dialect::Node>>;
-%template(DialectNodeLookup) std::map<dialect::id_type, std::shared_ptr<dialect::Node>>;
+/* The key type is spelled as unsigned rather than dialect::id_type on purpose.
+ * SWIG 4.x does not rename std::map<alias, T>::iterator to the generated
+ * Iterator class when the key is a typedef, so the Java proxy then refers to
+ * an opaque SWIGTYPE_p_...__iterator and does not compile (8 errors, all in
+ * DialectNodeLookup.java).  dialect::id_type is a typedef for unsigned, so the
+ * instantiation is the same C++ type. */
+%template(DialectNodeLookup) std::map<unsigned, std::shared_ptr<dialect::Node>>;
 %template(DialectNodeDeques) std::vector<std::deque<std::shared_ptr<dialect::Node>>>;
+
+/* dialect::dimensions is a typedef for std::pair<double, double>, returned by
+ * Node::getDimensions() and Node::getHalfDimensions().  Without an explicit
+ * template instantiation the pair stays an opaque pointer that the target
+ * language cannot read (issue #50).
+ */
+%template(dimensions) std::pair<double, double>;
 
 %inline %{
 void doubleArraySet(double *a, int i, double val) {
@@ -272,18 +322,6 @@ void deleteDoubleArray(double* a) {
 %rename(Y1) dialect::BoundingBox::y;
 %rename(X2) dialect::BoundingBox::X;
 %rename(Y2) dialect::BoundingBox::Y;
-
-%shared_ptr(dialect::Node)
-%shared_ptr(dialect::GhostNode)
-%shared_ptr(dialect::PeeledNode)
-%shared_ptr(dialect::Graph)
-%shared_ptr(dialect::Tree)
-%shared_ptr(dialect::Side)
-%shared_ptr(dialect::Nexus)
-%shared_ptr(dialect::Face)
-%shared_ptr(dialect::FaceSet)
-%shared_ptr(dialect::TreePlacement)
-%shared_ptr(dialect::Chain)
 
 /* %warnfilter(315) dialect::Edge; */
 %ignore dialect::Edge::m_tgt;

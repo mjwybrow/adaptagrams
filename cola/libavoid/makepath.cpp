@@ -116,11 +116,33 @@ class AStarPathPrivate
             ANode *nodes = m_available_nodes[m_available_array_index];
             ANode *newNode = &(nodes[m_available_node_index++]);
             *newNode = node;
+            noteVertex(node.inf);
             if (addToPending)
             {
                 node.inf->aStarPendingNodes.push_back(newNode);
             }
             return newNode;
+        }
+        // Records a vertex whose search lists this search fills, so that the
+        // cleanup afterwards can clear just these instead of every vertex in
+        // the router.  Vertices are noted at their first use, when both lists
+        // are still empty.
+        void noteVertex(VertInf *inf)
+        {
+            if (inf->aStarPendingNodes.empty() && inf->aStarDoneNodes.empty())
+            {
+                m_touched_vertices.push_back(inf);
+            }
+        }
+        void clearSearchLists(void)
+        {
+            for (size_t i = 0; i < m_touched_vertices.size(); ++i)
+            {
+                VertInf *inf = m_touched_vertices[i];
+                inf->aStarDoneNodes.clear();
+                inf->aStarPendingNodes.clear();
+            }
+            m_touched_vertices.clear();
         }
         void search(ConnRef *lineRef, VertInf *src, VertInf *tar, 
                 VertInf *start);
@@ -135,6 +157,9 @@ class AStarPathPrivate
         size_t m_available_array_size;
         size_t m_available_array_index;
         size_t m_available_node_index;
+
+        // Vertices whose search lists this search filled, see noteVertex().
+        std::vector<VertInf *> m_touched_vertices;
  
         // For determining estimated cost target.
         std::vector<VertInf *> m_cost_targets;
@@ -1228,6 +1253,7 @@ void AStarPathPrivate::search(ConnRef *lineRef, VertInf *src, VertInf *tar, Vert
         PENDING.pop_back();
 
         // Add the bestNode into the Done set.
+        noteVertex(bestNodeInf);
         bestNodeInf->aStarDoneNodes.push_back(bestNode);
         ++exploredCount;
 
@@ -1443,8 +1469,11 @@ void AStarPathPrivate::search(ConnRef *lineRef, VertInf *src, VertInf *tar, Vert
                 if (node.inf->id.isDummyPinHelper())
                 {
                     // This is connecting to a connection pin helper vertex.
-                    // There should be no additional cost for this step.
-                    node.g = bestNode->g;
+                    // The edge cost is the connection cost of the pin (see
+                    // ConnEnd::assignPinVisibilityTo()), so it has to be added
+                    // rather than discarded, or the cost never affects which
+                    // pin the route uses (issue #86).
+                    node.g = bestNode->g + edgeDist;
                 }
                 else
                 {
@@ -1541,13 +1570,11 @@ void AStarPathPrivate::search(ConnRef *lineRef, VertInf *src, VertInf *tar, Vert
     }
 
     // Cleanup lists used to store Done and Pending sets for each vertex.
-    VertInf *endVert = router->vertices.end();
-    for (VertInf *k = router->vertices.connsBegin(); k != endVert;
-            k = k->lstNext)
-    {
-        k->aStarDoneNodes.clear();
-        k->aStarPendingNodes.clear();
-    }
+    // Only the vertices this search actually touched can hold entries, so
+    // clear those.  Walking every vertex in the router here made routing
+    // quadratic in the size of the diagram: one search per connector, each
+    // one visiting the whole graph (issue #39).
+    clearSearchLists();
 }
 
 

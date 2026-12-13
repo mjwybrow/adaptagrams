@@ -32,6 +32,7 @@
 #include <utility>
 #include <list>
 #include <vector>
+#include <unordered_map>
 
 #include "libavoid/dllexport.h"
 #include "libavoid/vertices.h"
@@ -472,7 +473,7 @@ typedef std::pair<Point *, ConnRef *> PtConnPtrPair;
 typedef std::vector< PtConnPtrPair > PointRepVector;
 typedef std::list<std::pair<size_t, size_t> > NodeIndexPairLinkList;
 
-class PtOrder
+class AVOID_EXPORT PtOrder
 {
     public:
         PtOrder();
@@ -492,6 +493,14 @@ class PtOrder
         PointRepVector nodes[2];
         NodeIndexPairLinkList links[2];
         PointRepVector sortedConnVector[2];
+
+        // Connector to index into nodes[] and sortedConnVector[], so that
+        // looking a connector up does not scan those vectors.  With hundreds of
+        // connectors meeting at one point the scans dominated nudging: they
+        // made PtOrder insertion and lookup quadratic in the group size, which
+        // is what the profile showed (issue #39).
+        std::unordered_map<const ConnRef *, size_t> nodeIndex[2];
+        std::unordered_map<const ConnRef *, int> sortedIndex[2];
 };
 
 typedef std::map<Avoid::Point,PtOrder> PtOrderMap;
@@ -509,7 +518,7 @@ typedef std::pair<int, unsigned int> CrossingsInfoPair;
 typedef std::vector<Avoid::Point> PointList;
 typedef std::vector<PointList> SharedPathList;
 
-class ConnectorCrossings
+class AVOID_EXPORT ConnectorCrossings
 {
     public:
         ConnectorCrossings(Avoid::Polygon& poly, bool polyIsConn, 

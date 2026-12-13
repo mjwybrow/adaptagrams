@@ -59,7 +59,13 @@ void randomProblem(string& name, Variables &vs, Constraints &cs) {
         Variable* v=new Variable(
                 Initial(rpos),
                 Desired(getRand(range)),
-                Weight(getRand(100))
+                // Weights have to be strictly positive: a zero weight gives the
+                // problem a zero row on the diagonal of G, which is not positive
+                // definite, so the reference QP solver used by the test throws
+                // "A = L L^T decomposition is not positive definite".  Whether a
+                // zero is drawn at all depends on the C library's rand(), which
+                // made this fail on some platforms and not on others.
+                Weight(getRand(99) + 1)
         );
         XI[i]=rpos;
         vmap[v]=i;

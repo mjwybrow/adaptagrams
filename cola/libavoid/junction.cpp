@@ -24,6 +24,7 @@
 
 #include <cstdlib>
 #include <algorithm>
+#include <vector>
 
 #include "libavoid/junction.h"
 #include "libavoid/router.h"
@@ -194,10 +195,41 @@ ConnRef *JunctionRef::removeJunctionAndMergeConnectors(void)
         return nullptr;
     }
 
-    std::set<ConnEnd *>::iterator curr = m_following_conns.begin();
-    ConnEnd *connEnd1 = *curr;
-    ++curr;
-    ConnEnd *connEnd2 = *curr;
+    // m_following_conns is a std::set ordered by pointer, i.e. by where the
+    // allocator placed the ConnEnd objects, so taking its first two elements
+    // would make the choice of which connector to delete depend on the heap
+    // layout (issue #77).  Order the two ends by connector id and endpoint
+    // type instead, which is stable for a given input.
+    //
+    // The comparison lives here, as a local class, so that it can read the
+    // private ConnEnd state that this member function may access.
+    struct ByStableKey
+    {
+        bool operator()(const ConnEnd *lhs, const ConnEnd *rhs) const
+        {
+            const ConnRef *lhsConn = lhs->m_conn_ref;
+            const ConnRef *rhsConn = rhs->m_conn_ref;
+
+            // Ends without a connector should not occur here, but order them
+            // last rather than comparing addresses if they do.
+            if ((lhsConn == nullptr) || (rhsConn == nullptr))
+            {
+                return (lhsConn != nullptr) && (rhsConn == nullptr);
+            }
+            if (lhsConn->id() != rhsConn->id())
+            {
+                return lhsConn->id() < rhsConn->id();
+            }
+            return lhs->endpointType() < rhs->endpointType();
+        }
+    };
+
+    std::vector<ConnEnd *> connEnds(m_following_conns.begin(),
+            m_following_conns.end());
+    std::sort(connEnds.begin(), connEnds.end(), ByStableKey());
+
+    ConnEnd *connEnd1 = connEnds[0];
+    ConnEnd *connEnd2 = connEnds[1];
     COLA_ASSERT(connEnd2->m_conn_ref != nullptr);
     COLA_ASSERT(connEnd1->m_conn_ref != nullptr);
 

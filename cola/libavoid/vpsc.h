@@ -38,6 +38,8 @@
 #ifndef LIBAVOID_VPSC_H
 #define LIBAVOID_VPSC_H
 
+#include "libavoid/dllexport.h"
+
 
 #ifdef USELIBVPSC
 
@@ -81,11 +83,11 @@ class Constraint;
 class Blocks;
 typedef std::vector<Variable*> Variables;
 typedef std::vector<Constraint*> Constraints;
-class CompareConstraints {
+class AVOID_EXPORT CompareConstraints {
 public:
     bool operator() (Constraint *const &l, Constraint *const &r) const;
 };
-struct PositionStats {
+struct AVOID_EXPORT PositionStats {
     PositionStats() : scale(0), AB(0), AD(0), A2(0) {}
     void addVariable(Variable* const v);
     double scale;
@@ -97,7 +99,7 @@ struct PositionStats {
 typedef std::priority_queue<Constraint*,std::vector<Constraint*>,
         CompareConstraints> Heap;
 
-class Block
+class AVOID_EXPORT Block
 {
     typedef Variables::iterator Vit;
     typedef Constraints::iterator Cit;
@@ -205,7 +207,7 @@ private:
 };
 
 
-class Constraint
+class AVOID_EXPORT Constraint
 {
 public:
     Constraint(Variable *left, Variable *right, double gap, bool equality=false);
@@ -244,7 +246,7 @@ public:
  * 1 or more variables, with the invariant that all constraints inside a block
  * are satisfied by keeping the variables fixed relative to one another
  */
-class Blocks
+class AVOID_EXPORT Blocks
 {
 public:
     Blocks(Variables const &vs);
@@ -295,7 +297,7 @@ struct UnsatisfiedConstraint {
 /*
  * Variable Placement with Separation Constraints problem instance
  */
-class IncSolver {
+class AVOID_EXPORT IncSolver {
 public:
     unsigned splitCnt;
     bool satisfy();

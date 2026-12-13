@@ -75,16 +75,23 @@ Graph_SP dialect::buildGraphFromTglf(istream &in) {
         // Check for "#" lines.
         if (line == "#") {
             // Time to change state.
-            COLA_ASSERT(++state < 3);
+            ++state;
+            COLA_ASSERT(state < 3);
             // And continue to the next line.
             continue;
         }
         // Otherwise it should be a data line.
+        //
+        // Note: the stream extraction is done outside the assertions.  COLA_ASSERT
+        // expands to nothing when NDEBUG is defined, so keeping the extraction
+        // inside one made a release build read nothing at all from the line, and
+        // then use uninitialised values.
         istringstream iss(line);
         switch (state) {
         case 0:
             // NODES
-            COLA_ASSERT(iss >> extId >> cx >> cy >> w >> h);
+            iss >> extId >> cx >> cy >> w >> h;
+            COLA_ASSERT(!iss.fail());
             COLA_ASSERT(w > 0);
             COLA_ASSERT(h > 0);
             node = Node::allocate();
@@ -96,7 +103,8 @@ Graph_SP dialect::buildGraphFromTglf(istream &in) {
             break;
         case 1:
             // LINKS
-            COLA_ASSERT(iss >> i1 >> i2);
+            iss >> i1 >> i2;
+            COLA_ASSERT(!iss.fail());
             edge = Edge::allocate(nodesByExternalId[i1], nodesByExternalId[i2]);
             while (iss >> cx >> cy) {
                 edge->addRoutePoint(cx, cy);
@@ -105,7 +113,8 @@ Graph_SP dialect::buildGraphFromTglf(istream &in) {
             break;
         case 2:
             // SEPCOS
-            COLA_ASSERT(iss >> i1 >> i2 >> gtc >> dir >> rel1 >> rel2 >> gap);
+            iss >> i1 >> i2 >> gtc >> dir >> rel1 >> rel2 >> gap;
+            COLA_ASSERT(!iss.fail());
             id_type j1 = nodesByExternalId[i1]->id(),
                     j2 = nodesByExternalId[i2]->id();
             GapType gt{};

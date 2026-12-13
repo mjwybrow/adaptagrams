@@ -18,10 +18,18 @@
  *
 */
 
+// For M_PI.  MinGW hides it when compiling in strict mode (-std=c++17 rather
+// than -std=gnu++17), which is what CMake uses when CMAKE_CXX_EXTENSIONS is
+// off and the standard is set to 17 to enable cairomm.
+#ifndef _USE_MATH_DEFINES
+#define _USE_MATH_DEFINES
+#endif
+
 #include <string>
 #include <iostream>
 #include <sstream>
 #include <list>
+#include <cmath>
 
 #include "libcola/output_svg.h"
 #include "libcola/cola.h"
