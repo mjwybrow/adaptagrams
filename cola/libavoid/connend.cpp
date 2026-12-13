@@ -48,7 +48,8 @@ ConnEnd::ConnEnd()
       m_connection_pin_class_id(CONNECTIONPIN_UNSET),
       m_anchor_obj(nullptr),
       m_conn_ref(nullptr),
-      m_active_pin(nullptr)
+      m_active_pin(nullptr),
+      m_forced_pin(nullptr)
 {
 }
 
@@ -59,7 +60,8 @@ ConnEnd::ConnEnd(const Point& point)
       m_connection_pin_class_id(CONNECTIONPIN_UNSET),
       m_anchor_obj(nullptr),
       m_conn_ref(nullptr),
-      m_active_pin(nullptr)
+      m_active_pin(nullptr),
+      m_forced_pin(nullptr)
 {
 }
 
@@ -71,7 +73,8 @@ ConnEnd::ConnEnd(const Point& point, const ConnDirFlags visDirs)
       m_connection_pin_class_id(CONNECTIONPIN_UNSET),
       m_anchor_obj(nullptr),
       m_conn_ref(nullptr),
-      m_active_pin(nullptr)
+      m_active_pin(nullptr),
+      m_forced_pin(nullptr)
 {
 }
 
@@ -83,7 +86,8 @@ ConnEnd::ConnEnd(ShapeRef *shapeRef, const unsigned int connectionPinClassID)
       m_connection_pin_class_id(connectionPinClassID),
       m_anchor_obj(shapeRef),
       m_conn_ref(nullptr),
-      m_active_pin(nullptr)
+      m_active_pin(nullptr),
+      m_forced_pin(nullptr)
 {
     COLA_ASSERT(m_anchor_obj != nullptr);
     COLA_ASSERT(m_connection_pin_class_id > 0);
@@ -99,7 +103,8 @@ ConnEnd::ConnEnd(JunctionRef *junctionRef)
       m_connection_pin_class_id(CONNECTIONPIN_CENTRE),
       m_anchor_obj(junctionRef),
       m_conn_ref(nullptr),
-      m_active_pin(nullptr)
+      m_active_pin(nullptr),
+      m_forced_pin(nullptr)
 {
     COLA_ASSERT(m_anchor_obj != nullptr);
     m_point = m_anchor_obj->position();
@@ -285,6 +290,11 @@ void ConnEnd::assignPinVisibilityTo(VertInf *dummyConnectionVert,
             curr != m_anchor_obj->m_connection_pins.end(); ++curr)
     {
         ShapeConnectionPin *currPin = *curr;
+        if (m_forced_pin && (currPin != m_forced_pin))
+        {
+            // Router::improvePinChoice() is routing with one specific pin.
+            continue;
+        }
         if ((currPin->m_class_id == m_connection_pin_class_id) && 
                 (!currPin->m_exclusive || currPin->m_connend_users.empty()))
         {

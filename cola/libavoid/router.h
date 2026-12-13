@@ -109,6 +109,17 @@ enum RoutingParameter
     //!         another connector path.  It takes shared paths into 
     //!         consideration and the penalty is only applied if there
     //!         is an actual crossing.
+    //! @note   The default is 0, i.e. crossings cost nothing, so this has to
+    //!         be set explicitly before it can change any route.
+    //! @note   The cost model is plain: a segment costs one per unit of
+    //!         length, a bend costs segmentPenalty, and a crossing costs this
+    //!         value.  A reroute is therefore only worthwhile when this
+    //!         penalty exceeds the length of the detour it would have to
+    //!         take, so values of a few units have no visible effect on
+    //!         ordinary diagrams.  The rerouting also decides which
+    //!         connection pin a route uses (the pins are freed and chosen
+    //!         again with this penalty in effect), and the test pinCrossing01
+    //!         measures that threshold for one small scene.
     //! @note   This penalty is still experimental!  It is not recommended
     //!         for normal use.
     crossingPenalty,
@@ -160,6 +171,22 @@ enum RoutingParameter
     //!         use penalties such as ::crossingPenalty which cause connectors
     //!         to loop around obstacles.
     reverseDirectionPenalty,
+
+    //! @brief  This parameter limits the work done by the
+    //!         ::choosePinsByCrossingCount routing option.
+    //!
+    //! At most this many connectors are examined for alternative pins, and at
+    //! most this many trial reroutes are made, in one transaction.  Examining a
+    //! connector costs a crossing count against the other connectors, and a
+    //! trial costs one reroute of that connector, so the default of 16 keeps
+    //! both small.  Raise it if you have many connectors with several equal
+    //! cost pins and want more of them reconsidered; set it to 0 to switch the
+    //! whole pass off.
+    //!
+    //! The default is 16.
+    //!
+    //! @sa     choosePinsByCrossingCount
+    pinChoiceConnectorLimit,
 
     // Used for determining the size of the routing parameter array.
     // This should always we the last value in the enum.
@@ -283,6 +310,29 @@ enum RoutingOption
     //! Defaults to true.
     //!
     nudgeSharedPathsWithCommonEndPoint,
+
+    //! This option causes a connector endpoint that is attached to one of
+    //! several connection pins of the same class to use the pin that gives the
+    //! fewest crossings, rather than the pin that gives the shortest route.
+    //!
+    //! Routing picks a pin before the other routes exist, so it can only weigh
+    //! the connection cost of the pins; afterwards, crossing penalties decide
+    //! whether to move a route, weighing crossings against length.  With this
+    //! option on, the pin is chosen again for a few connectors after routing,
+    //! and the pin with the fewest crossings is kept even when another pin
+    //! would be shorter.  Pins are only compared when they have the same
+    //! connection cost, so a cost set with ShapeConnectionPin::setConnectionCost
+    //! still decides first.
+    //!
+    //! Defaults to false.
+    //!
+    //! @note   The work is bounded: a few connectors per transaction are tried
+    //!         with a few pins each, and each trial is one reroute of that
+    //!         connector.  Only orthogonal connectors are considered.
+    //!
+    //! @sa    crossingPenalty, ShapeConnectionPin::setConnectionCost
+    //!
+    choosePinsByCrossingCount,
 
 
     // Used for determining the size of the routing options array.
@@ -849,6 +899,7 @@ class AVOID_EXPORT Router {
         void adjustClustersWithDel(const int p_cluster);
         void rerouteAndCallbackConnectors(void);
         void improveCrossings(void);
+        void improvePinChoice(void);
 
         ActionInfoList actionList;
         unsigned int m_largest_assigned_id;

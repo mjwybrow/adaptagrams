@@ -91,6 +91,9 @@ check_PROGRAMS = \
 	deterministicRouting01 \
 	moveShapeToSameRect01 \
 	connectionPinCost01 \
+	pinCrossing01 \
+	pinChoiceOption01 \
+	fixedRoute01 \
 	corneroverlap01 \
 	reallyslowrouting
 
@@ -227,9 +230,15 @@ moveShapeToSameRect01_SOURCES = moveShapeToSameRect01.cpp
 
 connectionPinCost01_SOURCES = connectionPinCost01.cpp
 
+pinCrossing01_SOURCES = pinCrossing01.cpp
+
+pinChoiceOption01_SOURCES = pinChoiceOption01.cpp
+
 corneroverlap01_SOURCES = corneroverlap01.cpp
 
 reallyslowrouting_SOURCES = reallyslowrouting.cpp
+
+fixedRoute01_SOURCES = fixedRoute01.cpp
 
 TESTS = $(check_PROGRAMS)
 
