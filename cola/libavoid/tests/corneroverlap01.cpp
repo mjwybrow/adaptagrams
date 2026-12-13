@@ -9,7 +9,7 @@ int main(void) {
     router->setRoutingPenalty((PenaltyType)2, 0);
     router->setRoutingPenalty((PenaltyType)3, 4000);
     router->setRoutingPenalty((PenaltyType)4, 110);
-    router->setOrthogonalNudgeDistance(12);
+    router->setRoutingParameter(idealNudgingDistance, 12);
 
     Polygon poly21424960(4);
     poly21424960.ps[0] = Point(29950, 27210);

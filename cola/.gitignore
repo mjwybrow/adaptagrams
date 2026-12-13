@@ -54,8 +54,10 @@ diff
 */tests/*
 !*/tests/*.cpp
 !*/tests/*.h
+!*/tests/*.md
 !*/tests/Makefile.am
 !*/tests/CMakeLists.txt
+!*/tests/msctests
 !libdialect/tests/swig_tests
 libdialect/tests/swig_tests/output/*
 !libdialect/tests/swig_tests/output/README.txt

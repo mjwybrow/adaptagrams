@@ -20,15 +20,21 @@ check_PROGRAMS = \
   rotate01 rotate02 rotate03 rotate04 routing01 sep_matrix_iter solidify symmtree \
   tglf01 treeboxes01 treeplacement01 treeplacement02 treeplacement03 trees trees2 vpsc01
 
-# Test HOLA on some larger and more interesting SBGN and metro map diagrams:
-# Takes a few minutes.
-#check_PROGRAMS = holasbgn01 holasbgn02 holametro01 holasbgn03 holasbgn04
-
-# HOLA speed testing on random graphs of a range of sizes and densities.
-# Takes a few minutes.
-# Writes timings to stdout. (But to see that you must run it outside the testing
-# framework.)
-#check_PROGRAMS = holaRand
+# Tests that take a few minutes each, so they are not part of "make check":
+#
+#   holasbgn01 holasbgn02 holametro01 holasbgn03 holasbgn04
+#       HOLA on larger and more interesting SBGN and metro map diagrams.
+#   holaRand
+#       HOLA speed testing on random graphs of a range of sizes and densities.
+#       Writes timings to stdout. (But to see that you must run it outside the
+#       testing framework.)
+#
+# EXTRA_PROGRAMS is how automake wants programs that are built on demand but
+# not by default to be declared.  Listing their _SOURCES without declaring the
+# programs here made automake warn that each "_SOURCES is defined but no program
+# has <name> as canonical name", and left the tests unreachable.
+EXTRA_PROGRAMS = \
+  holasbgn01 holasbgn02 holametro01 holasbgn03 holasbgn04 holaRand
 
 aca_SOURCES = aca.cpp
 assignments_SOURCES = assignments.cpp

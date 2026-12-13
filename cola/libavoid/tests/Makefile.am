@@ -3,7 +3,6 @@ AM_CPPFLAGS = -I$(top_srcdir)
 LDADD = $(top_builddir)/libavoid/libavoid.la
 
 # Disabled tests:
-#	corneroverlap01
 #	unsatisfiableRangeAssertion  - really slow.
 
 check_PROGRAMS = \
@@ -91,7 +90,9 @@ check_PROGRAMS = \
 	nudgingNoLeftBdry \
 	deterministicRouting01 \
 	moveShapeToSameRect01 \
-	connectionPinCost01
+	connectionPinCost01 \
+	corneroverlap01 \
+	reallyslowrouting
 
 # problem_SOURCES = problem.cpp
 
@@ -191,8 +192,6 @@ inlineOverlap09_SOURCES = inlineOverlap09.cpp
 inlineOverlap10_SOURCES = inlineOverlap10.cpp
 inlineOverlap11_SOURCES = inlineOverlap11.cpp
 
-# corneroverlap01_SOURCES = corneroverlap01.cpp
-
 orthordering01_SOURCES = orthordering01.cpp
 orthordering02_SOURCES = orthordering02.cpp
 
@@ -227,6 +226,10 @@ deterministicRouting01_SOURCES = deterministicRouting01.cpp
 moveShapeToSameRect01_SOURCES = moveShapeToSameRect01.cpp
 
 connectionPinCost01_SOURCES = connectionPinCost01.cpp
+
+corneroverlap01_SOURCES = corneroverlap01.cpp
+
+reallyslowrouting_SOURCES = reallyslowrouting.cpp
 
 TESTS = $(check_PROGRAMS)
 

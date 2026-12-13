@@ -11,7 +11,7 @@ int main(void) {
     router->setRoutingPenalty((PenaltyType)4, 0);
     router->setRoutingPenalty((PenaltyType)5, 100);
     router->setRoutingOption((RoutingOption)0, true);
-    router->setOrthogonalNudgeDistance(4);
+    router->setRoutingParameter(idealNudgingDistance, 4);
     */
 
     Polygon poly1(4);
