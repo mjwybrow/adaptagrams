@@ -39,8 +39,12 @@
     // Prevent inclusion of min and max macros.
     #define NOMINMAX
 
-    #include <afx.h>
-    #define COLA_ASSERT(expr) ASSERT(expr)
+    // This used to include <afx.h> for its ASSERT macro, which meant that a
+    // non-Release build of libavoid required MFC and could not be compiled with
+    // the plain command line tools.  assert() pops up the debugger in a debug
+    // build just the same and is always available.
+    #include <cassert>
+    #define COLA_ASSERT(expr) assert(expr)
 
   #elif defined(USE_ASSERT_EXCEPTIONS)
 

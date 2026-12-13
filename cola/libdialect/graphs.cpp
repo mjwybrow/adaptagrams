@@ -444,7 +444,20 @@ vector<Graph_SP> Graph::getConnComps(void) const {
 
 void Graph::getChainsAndCycles(std::vector<std::deque<Node_SP> > &chains, std::vector<std::deque<Node_SP> > &cycles) {
     // First identify all links in the Graph, i.e. Nodes of degree 2.
-    std::set<Node_SP> allLinks;
+    //
+    // Ordered by node id rather than by the pointers the shared_ptrs hold: with
+    // the default std::less the order in which the links are visited depends on
+    // where the allocator happened to put them, so the same graph produced
+    // differently ordered (and, for cycles, differently rotated) results in
+    // different builds of the same code.
+    struct NodeIdLess
+    {
+        bool operator()(const Node_SP &a, const Node_SP &b) const
+        {
+            return a->id() < b->id();
+        }
+    };
+    std::set<Node_SP, NodeIdLess> allLinks;
     for (auto p : m_nodes) {
         Node_SP u = p.second;
         if (u->getDegree() == 2) allLinks.insert(u);

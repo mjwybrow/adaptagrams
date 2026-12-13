@@ -43,7 +43,7 @@ typedef std::list<int> ShapeList;
 typedef std::list<bool *> FlagList;
 
 
-class EdgeInf
+class AVOID_EXPORT EdgeInf
 {
     public:
         EdgeInf(VertInf *v1, VertInf *v2, const bool orthogonal = false);
@@ -106,7 +106,7 @@ class EdgeInf
 };
 
 
-class EdgeList
+class AVOID_EXPORT EdgeList
 {
     public:
         friend class EdgeInf;

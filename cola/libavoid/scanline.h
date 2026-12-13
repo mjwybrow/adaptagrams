@@ -67,7 +67,7 @@ typedef std::list<ShiftSegment *> ShiftSegmentList;
 
 
 class Node;
-struct CmpNodePos
+struct AVOID_EXPORT CmpNodePos
 {
     bool operator()(const Node* u, const Node* v) const; 
 };
@@ -75,7 +75,7 @@ struct CmpNodePos
 
 typedef std::set<Node*,CmpNodePos> NodeSet;
 
-class Node 
+class AVOID_EXPORT Node 
 {
     public:
 
@@ -114,7 +114,7 @@ typedef enum {
 } EventType;
 
 
-struct Event
+struct AVOID_EXPORT Event
 {
     Event(EventType t, Node *v, double p);
     

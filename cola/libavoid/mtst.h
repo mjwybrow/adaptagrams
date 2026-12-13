@@ -47,14 +47,14 @@ typedef std::pair<EdgeInf *, VertInf *> LayeredOrthogonalEdge;
 typedef std::list<LayeredOrthogonalEdge> LayeredOrthogonalEdgeList;
 
 // Comparison for the vertex heap in the extended Dijkstra's algorithm.
-struct HeapCmpVertInf
+struct AVOID_EXPORT HeapCmpVertInf
 {
     bool operator()(const VertInf *a, const VertInf *b) const;
 };
 
 
 // Comparison for the bridging edge heap in the extended Kruskal's algorithm.
-struct CmpEdgeInf
+struct AVOID_EXPORT CmpEdgeInf
 {
     bool operator()(const EdgeInf *a, const EdgeInf *b) const;
 };
@@ -63,7 +63,7 @@ struct CmpEdgeInf
 // This class is not intended for public use.
 // It is used by the hyperedge routing code to build a minimum terminal
 // spanning tree for a set of terminal vertices.
-class MinimumTerminalSpanningTree
+class AVOID_EXPORT MinimumTerminalSpanningTree
 {
     public:
         MinimumTerminalSpanningTree(Router *router,

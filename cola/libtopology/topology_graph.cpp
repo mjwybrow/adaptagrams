@@ -296,6 +296,10 @@ bool EdgePoint::assertConvexBend() const {
                 }
             }
         } catch(runtime_error & e) {
+            // Flush before the assertion below, which aborts: abort() does not
+            // flush the stdout buffer, so without this the diagnostics are lost
+            // exactly when they are needed.  Without the flush a failing debug
+            // build of the libtopology tests died with an empty output.
             printf("  convexity bend point test failed: %s, dx=%f, dy=%f, cp=%f:\n",e.what(),dx,dy,cp);
             printf("    (nid=%d,ri=%d):u={%f,%f}\n",
                     u->node->id,u->rectIntersect,u->posX(),u->posY());
@@ -308,6 +312,7 @@ bool EdgePoint::assertConvexBend() const {
             cout<<*u->node->rect<<","<<*node->rect<<","<<*w->node->rect<<","<<endl;
             cout<<inSegment->toString()<<","<<outSegment->toString()<<endl;
             cout<<"}]]"<<endl;
+            fflush(stdout);
             COLA_ASSERT(false);
         }
     } 

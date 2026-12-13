@@ -18,8 +18,14 @@
  *
 */
 
+// For M_PI, as in output_svg.cpp: strict C++17 on MinGW hides it.
+#ifndef _USE_MATH_DEFINES
+#define _USE_MATH_DEFINES
+#endif
+
 #include <valarray>
 #include <cfloat>
+#include <cmath>
 #include <algorithm>
 
 #include "libvpsc/assertions.h"

@@ -329,7 +329,7 @@ enum TransactionPhases
 // graph.  Instead the bool is stored in this delegate and the
 // connector is alerted later, so long as it hasn't since been
 // deleted.
-class ConnRerouteFlagDelegate {
+class AVOID_EXPORT ConnRerouteFlagDelegate {
     public:
         ConnRerouteFlagDelegate();
         ~ConnRerouteFlagDelegate();

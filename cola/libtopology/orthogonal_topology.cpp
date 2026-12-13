@@ -92,11 +92,22 @@ class LayoutEdgeSegmentSeparation
     bool operator<(const LayoutEdgeSegmentSeparation& rhs) const
     {
         COLA_ASSERT((var1 != rhs.var1) || (var2 != rhs.var2));
-        if (distance == rhs.distance)
+        if (distance != rhs.distance)
         {
-            return (var1 < rhs.var1) || (var2 < rhs.var2);
+            return distance < rhs.distance;
         }
-        return distance < rhs.distance;
+        // Break ties on the pair of variables, in lexicographic order.  This used
+        // to be "(var1 < rhs.var1) || (var2 < rhs.var2)", which is not a strict
+        // weak ordering: for two entries with the same distance it returns true
+        // in both directions as soon as the two variables disagree in opposite
+        // ways, so the std::set below is not a valid search tree.  libstdc++
+        // tolerates that silently, MSVC's debug STL reports "invalid comparator"
+        // and aborts.
+        if (var1 != rhs.var1)
+        {
+            return var1 < rhs.var1;
+        }
+        return var2 < rhs.var2;
     }
 };
 typedef std::set<LayoutEdgeSegmentSeparation> LayoutEdgeSegmentSeparations;

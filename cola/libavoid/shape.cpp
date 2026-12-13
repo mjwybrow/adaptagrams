@@ -74,6 +74,15 @@ void ShapeRef::moveAttachedConns(const Polygon& newPoly)
     }
 }
 
+// Mirrors an absolute pin offset within the shape, along a single dimension.
+// `toDim` must be the dimension that `offset` was measured along, i.e. the
+// extent that the offset is subtracted from.  The ATTACH_POS_MIN_OFFSET and
+// ATTACH_POS_MAX_OFFSET values denote the two borders of the shape and are
+// exchanged rather than mirrored, so that the border they stand for (and the
+// inside offset applied for it, see ShapeConnectionPin::position()) survives
+// the inversion.  Note that a plain offset equal to the extent of the shape
+// is equivalent to ATTACH_POS_MAX_OFFSET, and is mirrored to a plain offset
+// of zero, which is ATTACH_POS_MIN_OFFSET.
 static double absoluteOffsetInverse(double offset,
         const Box& shapeBox, size_t toDim)
 {
@@ -116,7 +125,7 @@ void ShapeRef::transformConnectionPinPositions(
             {
                 case TransformationType_CW90:
                     rotationN = 3;
-                    // Y <- inverse X, X <- inverse Y
+                    // Y <- X, X <- inverse Y
                     tmpOffset = yOffset;
                     yOffset = xOffset;
                     xOffset = -tmpOffset;
@@ -129,7 +138,7 @@ void ShapeRef::transformConnectionPinPositions(
                     break;
                 case TransformationType_CW270:
                     rotationN = 1;
-                    // Y <- X, X <- Y
+                    // Y <- inverse X, X <- Y
                     tmpOffset = yOffset;
                     yOffset = -xOffset;
                     xOffset = tmpOffset;
@@ -139,7 +148,7 @@ void ShapeRef::transformConnectionPinPositions(
                     xOffset = -xOffset;
                     break;
                 case TransformationType_FlipY:
-                    // X <- inverse X, Y <- Y
+                    // X <- X, Y <- inverse Y
                     yOffset = -yOffset;
                     break;
             }
@@ -150,16 +159,27 @@ void ShapeRef::transformConnectionPinPositions(
         else
         {
             // Using absolute offsets for pin.
-            
+            //
+            // The offsets are measured from the bounding box of the shape, so
+            // they must be re-expressed for the bounding box of the
+            // transformed shape.  This method must therefore be called before
+            // the new geometry is given to the shape (see shape.h), since the
+            // pre-transform bounding box is what the offsets are mirrored in.
+            //
+            // For CW90 and CW270 the old height becomes the new width and
+            // vice versa.  An offset mirrored along the old Y dimension hence
+            // subtracts from YDIM and an offset mirrored along the old X
+            // dimension from XDIM, whichever axis the offset ends up on.
+
             const Box shapeBox = pin->m_shape->polygon().offsetBoundingBox(0.0);
             switch (transform)
             {
                 case TransformationType_CW90:
                     rotationN = 3;
-                    // Y <- inverse X, X <- inverse Y
+                    // Y <- X, X <- inverse Y
                     tmpOffset = yOffset;
                     yOffset = xOffset;
-                    xOffset = absoluteOffsetInverse(tmpOffset, shapeBox, XDIM);
+                    xOffset = absoluteOffsetInverse(tmpOffset, shapeBox, YDIM);
                     break;
                 case TransformationType_CW180:
                     rotationN = 2;
@@ -169,9 +189,9 @@ void ShapeRef::transformConnectionPinPositions(
                     break;
                 case TransformationType_CW270:
                     rotationN = 1;
-                    // Y <- X, X <- Y
+                    // Y <- inverse X, X <- Y
                     tmpOffset = yOffset;
-                    yOffset = absoluteOffsetInverse(xOffset, shapeBox, YDIM);
+                    yOffset = absoluteOffsetInverse(xOffset, shapeBox, XDIM);
                     xOffset = tmpOffset;
                     break;
                 case TransformationType_FlipX:
@@ -179,7 +199,7 @@ void ShapeRef::transformConnectionPinPositions(
                     xOffset = absoluteOffsetInverse(xOffset, shapeBox, XDIM);
                     break;
                 case TransformationType_FlipY:
-                    // X <- inverse X, Y <- Y
+                    // X <- X, Y <- inverse Y
                     yOffset = absoluteOffsetInverse(yOffset, shapeBox, YDIM);
                     break;
             }

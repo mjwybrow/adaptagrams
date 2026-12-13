@@ -230,7 +230,9 @@ void makeFeasible(vpsc::Rectangles& rs, vector<cola::Edge>& edges,
         unsigned int shapeID = i + 1;
         new Avoid::ShapeRef(router, shapeRect, shapeID);
     }
-    Avoid::ConnRef *connRefs[edges.size()];
+    // A plain std::vector here: an array sized by a run-time value is a GCC
+    // extension and is rejected by MSVC (C2131).
+    std::vector<Avoid::ConnRef *> connRefs(edges.size());
     for(unsigned i=0;i<edges.size();++i)
     {
         cola::Edge e=edges[i];

@@ -472,7 +472,7 @@ typedef std::pair<Point *, ConnRef *> PtConnPtrPair;
 typedef std::vector< PtConnPtrPair > PointRepVector;
 typedef std::list<std::pair<size_t, size_t> > NodeIndexPairLinkList;
 
-class PtOrder
+class AVOID_EXPORT PtOrder
 {
     public:
         PtOrder();
@@ -509,7 +509,7 @@ typedef std::pair<int, unsigned int> CrossingsInfoPair;
 typedef std::vector<Avoid::Point> PointList;
 typedef std::vector<PointList> SharedPathList;
 
-class ConnectorCrossings
+class AVOID_EXPORT ConnectorCrossings
 {
     public:
         ConnectorCrossings(Avoid::Polygon& poly, bool polyIsConn, 

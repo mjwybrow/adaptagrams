@@ -26,6 +26,8 @@
 #ifndef AVOID_MAKEPATH_H
 #define AVOID_MAKEPATH_H
 
+#include "libavoid/dllexport.h"
+
 
 namespace Avoid {
 
@@ -34,7 +36,7 @@ class AStarPathPrivate;
 class ANode;
 class VertInf;
 
-class AStarPath
+class AVOID_EXPORT AStarPath
 {
     public:
         AStarPath();
