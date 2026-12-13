@@ -1,4 +1,6 @@
 #include "libavoid/libavoid.h"
+
+#include <cstdio>
 using namespace Avoid;
 int main(void) {
     Router *router = new Router(OrthogonalRouting);
@@ -7660,6 +7662,19 @@ int main(void) {
 
     router->processTransaction();
     router->outputDiagram("output/performance01");
+
+    // Every connector in this scene is orthogonal, so no route may contain a
+    // straight segment between two points that are not aligned: the router
+    // used to fall back to exactly that when it found no path (issue #26),
+    // which produced 29 such routes here.
+    if (router->existsInvalidOrthogonalPaths())
+    {
+        fprintf(stderr, "performance01: orthogonal connectors produced "
+                "non-orthogonal segments\n");
+        delete router;
+        return 1;
+    }
+
     delete router;
     return 0;
 };

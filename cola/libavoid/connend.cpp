@@ -334,9 +334,12 @@ void ConnEnd::assignPinVisibilityTo(VertInf *dummyConnectionVert,
                         currPin->m_vertex, true);
                 // XXX Can't use a zero cost due to assumptions 
                 //     elsewhere in code.
-                edge->setDist(manhattanDist(dummyConnectionVert->point,
-                            currPin->m_vertex->point) + 
-                        std::max(0.001, routingCost));
+                // Only the connection cost belongs on this edge.  The
+                // distance from the dummy helper vertex (at the shape centre)
+                // to the pin is artificial: it was being zeroed again in the
+                // A* search anyway, which also discarded the cost and left the
+                // pin choice to the geometry alone (issue #86).
+                edge->setDist(std::max(0.001, routingCost));
             }
 
             if (router->m_allows_polyline_routing)
@@ -347,9 +350,8 @@ void ConnEnd::assignPinVisibilityTo(VertInf *dummyConnectionVert,
                         currPin->m_vertex, false);
                 // XXX Can't use a zero cost due to assumptions 
                 //     elsewhere in code.
-                edge->setDist(euclideanDist(dummyConnectionVert->point,
-                            currPin->m_vertex->point) + 
-                        std::max(0.001, routingCost));
+                // As above: the edge carries the connection cost only.
+                edge->setDist(std::max(0.001, routingCost));
             }
 
             // Increment the number of valid pins for this ConnEnd connection.

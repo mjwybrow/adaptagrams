@@ -87,7 +87,11 @@ check_PROGRAMS = \
 	nudgingSkipsCheckpoint02 \
 	hola01 \
 	hyperedgeRerouting01 \
-	connectionpinRegression
+	connectionpinRegression \
+	nudgingNoLeftBdry \
+	deterministicRouting01 \
+	moveShapeToSameRect01 \
+	connectionPinCost01
 
 # problem_SOURCES = problem.cpp
 
@@ -215,6 +219,14 @@ junction03_SOURCES = junction03.cpp
 junction04_SOURCES = junction04.cpp
 
 connectionpinRegression_SOURCES = connectionpinRegression.cpp
+
+nudgingNoLeftBdry_SOURCES = nudgingNoLeftBdry.cpp
+
+deterministicRouting01_SOURCES = deterministicRouting01.cpp
+
+moveShapeToSameRect01_SOURCES = moveShapeToSameRect01.cpp
+
+connectionPinCost01_SOURCES = connectionPinCost01.cpp
 
 TESTS = $(check_PROGRAMS)
 

@@ -2793,9 +2793,15 @@ void ImproveOrthogonalRoutes::nudgeOrthogonalRoutes(size_t dimension,
                         // Here, we let such segments drift back together.
                         thisSepDist = 0;
                     }
+                    // The desired positions here come from independently
+                    // computed routes, so values that are conceptually the
+                    // same can differ by rounding.  Compare them with the
+                    // same tolerance used elsewhere in this file.
                     else if (!nudgeSharedPathsWithCommonEnd &&
                             (m_shared_path_connectors_with_common_endpoints.count(
-                                 UnsignedPair(currSegment->connRef->id(), prevSeg->connRef->id())) > 0))
+                                 UnsignedPair(currSegment->connRef->id(), prevSeg->connRef->id())) > 0) &&
+                            (fabs(currSegment->variable->desiredPosition -
+                                  prevSeg->variable->desiredPosition) < 0.0001))
                     {
                         // We don't want to nudge apart these two segments
                         // since they are from a shared path with a common

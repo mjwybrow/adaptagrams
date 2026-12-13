@@ -1075,8 +1075,23 @@ static double cheapEstimatedCost(ConnRef *lineRef)
     return length - (route.size() + 1);
 }
 
+// Connectors are held in sets and maps ordered by their id rather than by
+// their address.  The address depends on where the allocator placed the
+// object, so ordering by it makes the choice among equally good connectors
+// vary between runs of the same input (issues #88 and #27).
+struct CmpConnRefById
+{
+    bool operator()(const ConnRef *lhs, const ConnRef *rhs) const
+    {
+        return lhs->id() < rhs->id();
+    }
+};
+
+typedef std::set<ConnRef *, CmpConnRefById> CrossingConnectorSet;
+
 // A map of connectors to the set of connectors that cross them.
-typedef std::map<ConnRef *, std::set<ConnRef *> > CrossingConnectorsMap;
+typedef std::map<ConnRef *, CrossingConnectorSet, CmpConnRefById>
+        CrossingConnectorsMap;
 
 // A list of connector crossing maps that don't interact with each other.
 typedef std::list<CrossingConnectorsMap> CrossingConnectorsMapList;
@@ -1267,9 +1282,9 @@ class CrossingConnectorsInfo
 
             // Remove the candidate from the group.  To do this we find the
             // set of all connectors it crosses.
-            std::set<ConnRef *>& connSet = pairsSet[candidateConnector];
+            CrossingConnectorSet& connSet = pairsSet[candidateConnector];
             // For each of these
-            for (std::set<ConnRef *>::const_iterator it = connSet.begin();
+            for (CrossingConnectorSet::const_iterator it = connSet.begin();
                     it != connSet.end(); ++it)
             {
                 // we remove the candidate from their crossing lists

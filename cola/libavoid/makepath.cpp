@@ -1443,8 +1443,11 @@ void AStarPathPrivate::search(ConnRef *lineRef, VertInf *src, VertInf *tar, Vert
                 if (node.inf->id.isDummyPinHelper())
                 {
                     // This is connecting to a connection pin helper vertex.
-                    // There should be no additional cost for this step.
-                    node.g = bestNode->g;
+                    // The edge cost is the connection cost of the pin (see
+                    // ConnEnd::assignPinVisibilityTo()), so it has to be added
+                    // rather than discarded, or the cost never affects which
+                    // pin the route uses (issue #86).
+                    node.g = bestNode->g + edgeDist;
                 }
                 else
                 {
