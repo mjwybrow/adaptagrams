@@ -17,6 +17,10 @@
 
 ### Added
 - CMake: option `ADAPTAGRAMS_SANITIZE` builds everything with AddressSanitizer (LeakSanitizer included) and UndefinedBehaviorSanitizer, for GCC and Clang. CI runs the unit tests with it on Linux.
+- Benchmarks of libavoid in `cola/libavoid/benchmarks/`, built with the CMake option `ADAPTAGRAMS_BENCHMARKS` (Google Benchmark, fetched by CMake; the build type defaults to Release): the large scenes of the tests `performance01`, `slowrouting` and `reallyslowrouting`, hyperedges routed through junctions with each hyperedge improvement option and through `HyperedgeRerouter`, and a fan-in scene like the one of [#38](https://github.com/Aksem/adaptagrams/issues/38).
+- `tools/bench-compare.sh BASE [HEAD]` compares wall time, instructions executed (Callgrind) and peak heap (Massif) of the benchmarks between two versions of libavoid. CI runs it on pull requests that change `cola/libavoid/` against their merge base, and fails if a workload executes more than 2% more instructions.
+- CMake: option `AVOID_PROFILE` defines the macro of the same name, which turns on libavoid's timers of routing phases (`libavoid/timer.h`), printed by `Router::printInfo()` and by the benchmarks.
+- libavoid: with `AVOID_PROFILE`, a new timer, `Crossings`, times the rerouting of crossing connectors (`Router::improveCrossings()`, run when `crossingPenalty` or `fixedSharedPathPenalty` is set). It could take most of a transaction without showing in any timer.
 
 ## [2.0.0] - 2026-12-03
 This release changes behaviour that existing code may rely on; see the items marked **Breaking**.

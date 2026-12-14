@@ -152,6 +152,14 @@ Use common `cmake`, `make` and `make install`. Default options have values to bu
 
 To enable tests use cmake builtin option `BUILD_TESTING` (`-DBUILD_TESTING=ON` in cmake command).
 
+### Benchmarks
+
+`cola/libavoid/benchmarks/` holds benchmarks of libavoid, written with [Google Benchmark][gbench]. Build them with `-DADAPTAGRAMS_BENCHMARKS=ON`, in Release, and run `libavoid/benchmarks/libavoid_benchmarks` in the build directory. Pass `--benchmark_filter=<regex>` to run only some of them, `--benchmark_list_tests` to list them.
+
+With `-DAVOID_PROFILE=ON`, libavoid times its routing phases, and the benchmarks print the timers of each workload's last routing. Set `LIBAVOID_BENCH_SVG=<directory>` to write each workload's routes as SVG.
+
+To compare a change with another version, run `tools/bench-compare.sh <base-ref> [<head-ref>]` (Linux, needs Valgrind). It builds the benchmarks against libavoid from both versions (the head defaults to the working tree) and prints a Markdown table of wall time, instructions executed (from Callgrind, nearly deterministic, so small changes show) and peak heap (from Massif) for each workload. See the comment at the top of the script for its options.
+
 ### GNU automake
 
 You'll need to call `aclocal`,
@@ -195,6 +203,7 @@ Bindings for use of the Adaptagrams libraries can be generated using [SWIG][swig
 [arcadia]: http://arcadiapathways.sourceforge.net/
 [gaphor]: http://gaphor.sourceforge.net/
 [cairo]: http://cairographics.org/
+[gbench]: https://github.com/google/benchmark
 [repo]: https://github.com/mjwybrow/adaptagrams/
 [brlcad]: http://brlcad.org/
 [libavoid-js]: https://github.com/Aksem/libavoid-js

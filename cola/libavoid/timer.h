@@ -56,6 +56,9 @@ enum TimerIndex
     tmPth,
     tmOrthogGraph,
     tmOrthogRoute,
+    // Router::improveCrossings(): finding crossing connectors and rerouting
+    // them, when crossingPenalty or fixedSharedPathPenalty is set.
+    tmCrossings,
     tmOrthogCentre,
     tmOrthogNudge,
     tmHyperedgeForest,

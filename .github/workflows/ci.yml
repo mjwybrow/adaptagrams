@@ -106,7 +106,10 @@ jobs:
           pushd cola
           mkdir -p build_sanitize
           pushd build_sanitize
-          cmake -DBUILD_TESTING=ON -DADAPTAGRAMS_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug ..
+          # AVOID_PROFILE: libavoid's timers assert that they don't nest, so a
+          # timer left running on some path fails a test here. The matrix
+          # builds above test without it.
+          cmake -DBUILD_TESTING=ON -DADAPTAGRAMS_SANITIZE=ON -DAVOID_PROFILE=ON -DCMAKE_BUILD_TYPE=Debug ..
           cmake --build . -j "$(nproc)"
           ctest -j "$(nproc)" --output-on-failure
           popd
