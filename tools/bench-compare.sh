@@ -17,7 +17,9 @@
 # For each workload, the table gives:
 #   wall          wall time per routing, median of the rounds (Google
 #                 Benchmark's own timing; base and head run alternately).
-#                 Noisy: use it to see large changes only.
+#                 Noisy: use it to see large changes only. If the ranges
+#                 of the rounds of base and head overlap, the change is
+#                 within the noise and shown as "~ (+x.xx%)".
 #   instructions  instructions executed by the routing alone, counted by
 #                 valgrind --tool=callgrind. Nearly deterministic, so it shows
 #                 changes of well under 1% that wall time hides.
@@ -228,7 +230,7 @@ has_measure heap && { run_valgrind massif || exit 2; }
 status=0
 python3 - "$OUT" "$ROUNDS" "${THRESHOLD:-}" "$MEASURES" \
         "$(describe "$BASE_REV")" "$(describe "$HEAD_REV")" > "$OUT/table.md" <<'EOF' || status=$?
-import json, os, re, statistics, sys
+import json, math, os, re, statistics, sys
 
 out, rounds, threshold, measures, base_name, head_name = sys.argv[1:]
 rounds = int(rounds)
@@ -293,7 +295,19 @@ def fmt_ms(values):
         return 'n/a'
     med = statistics.median(values)
     spread = (max(values) - min(values)) / 2 / med * 100 if med else 0
-    return f'{med:,.3g} ms ±{spread:.1f}%'
+    # At least 3 significant digits, without an exponent: 1,150 ms, 25.7 ms,
+    # 0.412 ms.
+    decimals = max(0, 2 - math.floor(math.log10(med))) if med > 0 else 0
+    return f'{med:,.{decimals}f} ms ±{spread:.1f}%'
+
+def fmt_wall_delta(b, h):
+    if not b or not h:
+        return 'n/a'
+    s = fmt_delta(delta(statistics.median(b), statistics.median(h)))
+    # Overlapping ranges of the rounds: the change is within the noise.
+    if min(b) <= max(h) and min(h) <= max(b):
+        return f'~ ({s})'
+    return s
 
 header = ['Workload']
 if 'wall' in measures:
@@ -309,8 +323,7 @@ for i, name in enumerate(workloads):
     row = [f'`{name}`']
     if 'wall' in measures:
         b, h = wall['base'].get(name), wall['head'].get(name)
-        d = delta(statistics.median(b), statistics.median(h)) if b and h else None
-        row += [fmt_ms(b), fmt_ms(h), fmt_delta(d)]
+        row += [fmt_ms(b), fmt_ms(h), fmt_wall_delta(b, h)]
     if 'instructions' in measures:
         b, h = callgrind_ir('base', i), callgrind_ir('head', i)
         d = delta(b, h)
@@ -338,6 +351,7 @@ print()
 notes = []
 if 'wall' in measures:
     notes.append(f'Wall: median of {rounds} round{"s" if rounds != 1 else ""}, ± half the range. '
+                 '"~": the ranges of base and head overlap, so the change is within the noise. '
                  'Noisy on shared machines; not checked.')
 if 'instructions' in measures:
     notes.append('Instructions: executed by the routing (Router::processTransaction()), from Callgrind.')
