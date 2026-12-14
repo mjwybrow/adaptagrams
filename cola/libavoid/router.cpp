@@ -1543,6 +1543,12 @@ void Router::improveCrossings(void)
         return;
     }
 
+    // Every return below stops the timer: a timer left running would make
+    // the next TIMER_START fail its assertion in debug builds. The
+    // transaction goes on after an abort, to hyperedge improvement and
+    // nudging, which have timers of their own.
+    TIMER_START(this, tmCrossings);
+
     // Information on crossing connector groups.
     CrossingConnectorsInfo crossingConnInfo;
 
@@ -1561,6 +1567,7 @@ void Router::improveCrossings(void)
         if (m_abort_transaction)
         {
             m_in_crossing_rerouting_stage = false;
+            TIMER_STOP(this);
             return;
         }
     
@@ -1661,6 +1668,7 @@ void Router::improveCrossings(void)
                     if (m_abort_transaction)
                     {
                         m_in_crossing_rerouting_stage = false;
+                        TIMER_STOP(this);
                         return;
                     }
                     ++numOfConnsRerouted;
@@ -1672,6 +1680,7 @@ void Router::improveCrossings(void)
         }
     }
     m_in_crossing_rerouting_stage = false;
+    TIMER_STOP(this);
 }
 
 

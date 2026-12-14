@@ -1,0 +1,51 @@
+name: Benchmarks
+
+# Compares libavoid's speed with the base of the pull request, on the
+# workloads of cola/libavoid/benchmarks/, and posts the table in the job
+# summary. Fails if a workload executes more than THRESHOLD percent more
+# instructions (counted by Callgrind, nearly deterministic). Wall time on
+# shared runners is too noisy to check: it is reported only.
+
+on:
+  pull_request:
+    paths:
+      - 'cola/libavoid/**'
+      - 'tools/bench-compare.sh'
+      - '.github/workflows/benchmarks.yml'
+
+env:
+  THRESHOLD: 2
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  compare:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The merge base must be in the clone.
+          fetch-depth: 0
+
+      - name: Install Valgrind
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y valgrind ninja-build
+
+      - name: Compare with the merge base
+        run: |
+          # HEAD is the merge of the pull request into its base branch.
+          base=$(git merge-base "origin/${{ github.base_ref }}" HEAD)
+          tools/bench-compare.sh -m instructions,wall -r 3 -t "$THRESHOLD" \
+              -o bench.md "$base" HEAD
+
+      - name: Job summary
+        if: always()
+        run: |
+          if [ -f bench.md ]; then
+              cat bench.md >> "$GITHUB_STEP_SUMMARY"
+          else
+              echo "The comparison did not finish; see the log of the previous step." >> "$GITHUB_STEP_SUMMARY"
+          fi

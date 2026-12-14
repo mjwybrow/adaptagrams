@@ -114,6 +114,7 @@ static const char* timerNames[] =
     "Pths",
     "OrthogGraph",
     "OrthogRoute",
+    "Crossings",
     "OrthogCentre",
     "OrthogNudge",
     "HyperedgeForest",

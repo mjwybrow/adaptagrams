@@ -69,6 +69,14 @@ endif()
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../)
 
+if (BUILD_TESTING OR ADAPTAGRAMS_BENCHMARKS)
+    add_subdirectory(tests/scenes)
+endif()
+
+if (ADAPTAGRAMS_BENCHMARKS)
+    add_subdirectory(benchmarks)
+endif()
+
 if (BUILD_TESTING)
     set(TEST_CASES
         2junctions
@@ -162,7 +170,9 @@ if (BUILD_TESTING)
     foreach(TEST_CASE IN LISTS TEST_CASES)
         # currently tests are just simple apps/executables, no test executor is used
         add_executable(test_avoid_${TEST_CASE} tests/${TEST_CASE}.cpp)
-        target_link_libraries(test_avoid_${TEST_CASE} ${PROJECT_NAME})
+        # avoid_test_scenes: the scenes of tests/scenes/, shared with the
+        # benchmarks. Tests that don't use them link none of their code.
+        target_link_libraries(test_avoid_${TEST_CASE} ${PROJECT_NAME} avoid_test_scenes)
         target_include_directories(test_avoid_${TEST_CASE} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../)
         # 'output' is added to IMAGE_OUTPUT_PATH inside of tests to keep compatibility with Makefile build
         target_compile_definitions(test_avoid_${TEST_CASE} PRIVATE -DIMAGE_OUTPUT_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/tests/\" -DTEST_DATA_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/tests/\")
@@ -199,6 +209,7 @@ if (BUILD_TESTING)
         vpsc
         hyperedgeObjectLists
         hyperedgeRerouterRegistrations
+        phaseTimers
     )
     foreach(TEST_CASE IN LISTS NEW_TEST_CASES)
         set(TARGET_NAME "")
@@ -207,7 +218,8 @@ if (BUILD_TESTING)
 
         package_add_test(${FULL_TARGET_NAME}
                         SOURCE tests/new/${TEST_CASE}.cpp
-                        LIBRARIES testHelpers ${PROJECT_NAME}
+                        # avoid_test_scenes: see the old tests above.
+                        LIBRARIES testHelpers avoid_test_scenes ${PROJECT_NAME}
                         # 'output' is added to IMAGE_OUTPUT_PATH inside of tests to keep compatibility with Makefile build
                         DEFINITIONS -DIMAGE_OUTPUT_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/tests/\" -DTEST_DATA_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/tests/\"
         )

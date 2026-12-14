@@ -22,6 +22,21 @@ if (ADAPTAGRAMS_SANITIZE)
     add_link_options(-fsanitize=address,undefined -fno-sanitize-recover=all)
 endif()
 
+# Build the libavoid benchmarks in libavoid/benchmarks/, with Google Benchmark
+# (fetched at configure time). Their numbers mean something only in an
+# optimised build without sanitizers: with this option on and no build type
+# given, the build type defaults to Release.
+option(ADAPTAGRAMS_BENCHMARKS "Build the libavoid benchmarks" OFF)
+if (ADAPTAGRAMS_BENCHMARKS AND NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
+    message(STATUS "ADAPTAGRAMS_BENCHMARKS is on and no build type is given: building in Release")
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+option(AVOID_PROFILE "Time libavoid's routing phases" OFF)
+if (AVOID_PROFILE)
+    add_compile_definitions(AVOID_PROFILE)
+endif()
+
 if (BUILD_TESTING AND PROJECT_NAME STREQUAL CMAKE_PROJECT_NAME)
     # testing setup was inspired by:
     # https://cliutils.gitlab.io/modern-cmake/chapters/testing.html

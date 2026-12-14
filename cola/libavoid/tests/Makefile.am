@@ -1,3 +1,7 @@
+# subdir-objects: some tests take their scene from scenes/, which the
+# benchmarks (CMake only) route too.
+AUTOMAKE_OPTIONS = subdir-objects
+
 AM_CPPFLAGS = -I$(top_srcdir) -DIMAGE_OUTPUT_PATH="" -DTEST_DATA_PATH=""
 
 LDADD = $(top_builddir)/libavoid/libavoid.la
@@ -131,7 +135,7 @@ improveHyperedge04_SOURCES = improveHyperedge04.cpp
 improveHyperedge05_SOURCES = improveHyperedge05.cpp
 improveHyperedge06_SOURCES = improveHyperedge06.cpp
 
-performance01_SOURCES = performance01.cpp
+performance01_SOURCES = performance01.cpp scenes/performance01.cpp
 
 restrictedNudging_SOURCES = restrictedNudging.cpp
 
@@ -198,7 +202,7 @@ hyperedge02_SOURCES = hyperedge02.cpp
 
 nudgeintobug_SOURCES = nudgeintobug.cpp
 
-slowrouting_SOURCES = slowrouting.cpp
+slowrouting_SOURCES = slowrouting.cpp scenes/slowrouting.cpp
 
 orderassertion_SOURCES = orderassertion.cpp
 

@@ -856,6 +856,9 @@ class AVOID_EXPORT Router {
                 const int p_cluster);
         void adjustClustersWithDel(const int p_cluster);
         void rerouteAndCallbackConnectors(void);
+        // Finds connectors that cross or share fixed paths and reroutes
+        // them, if crossingPenalty or fixedSharedPathPenalty is set. Stops
+        // early if the transaction is aborted.
         void improveCrossings(void);
 
         ActionInfoList actionList;
