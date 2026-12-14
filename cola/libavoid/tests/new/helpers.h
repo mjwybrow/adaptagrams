@@ -25,6 +25,37 @@ inline bool compare_float(double x, double y, double epsilon = 0.001f) {
 ShapeConnectionPin *addCentrePin(ShapeRef *shape, unsigned int pinClass,
         ConnDirFlags dirs = ConnDirNone);
 
+// A router that aborts the transaction the first time it reports progress
+// in phase `abortPhase` (a Router::TransactionPhases value), and sets
+// `aborted`. Later transactions run to the end.
+class AbortingRouter : public Router {
+public:
+    AbortingRouter(unsigned int abortPhase)
+        : Router(OrthogonalRouting), m_abort_phase(abortPhase) {}
+
+    bool aborted = false;
+
+    bool shouldContinueTransactionWithProgress(unsigned int,
+            unsigned int phaseNumber, unsigned int, double) override {
+        if (phaseNumber == m_abort_phase && !aborted) {
+            aborted = true;
+            return false;
+        }
+        return true;
+    }
+
+private:
+    unsigned int m_abort_phase;
+};
+
+// ---- Router state --------------------------------------------------------
+
+// The number of vertices in `router` that hold state of an A* search
+// (VertInf::aStarPendingNodes or aStarDoneNodes). A search removes what it
+// added, so after processTransaction() returns there should be none. An
+// entry left behind points to memory of a finished search.
+size_t verticesWithSearchState(Router *router);
+
 // ---- Printing ------------------------------------------------------------
 
 // Significant digits that print any double exactly. Use it when routes are
