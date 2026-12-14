@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Changed
+- libavoid: routing is faster for diagrams with many connectors, and routes are unchanged. After each A* search, only the vertices that search used are cleared, instead of every vertex in the router, so clearing no longer takes time proportional to connectors × vertices. In the benchmarks, the scenes of `performance01` and `reallyslowrouting` route about 22% faster, and the large scenes with hyperedges routed through junctions 26–31% faster.
 - libavoid: `Router::deleteConnector()` removes the connector from the scene at once, as before, but frees it at the start of the next `processTransaction()` (or in `~Router()`) instead of immediately. Calling it again for the same connector before then does nothing.
 - libavoid: `Router::newAndDeletedObjectListsFromHyperedgeImprovement()` and `HyperedgeRerouter::newAndDeletedObjectLists()` describe only the last `processTransaction()`. They used to keep the entries of an earlier transaction, some of them freed. The improvement lists are empty after a transaction in which hyperedge improvement did not run.
 - libavoid: `HyperedgeRerouter::newAndDeletedObjectLists(index)` accepts only an index returned by `registerHyperedgeForRerouting()` before the last `processTransaction()`. Any other index, for example one read after a later transaction that rerouted nothing, fails an assertion in debug builds, and prints a warning and returns empty lists in release builds.

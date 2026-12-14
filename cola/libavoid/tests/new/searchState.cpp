@@ -123,3 +123,24 @@ TEST(SearchStateCrossings, NoneAfterAbortedAndCompletedRerouting) {
     router.processTransaction();
     ASSERT_EQ(verticesWithSearchState(&router), 0u);
 }
+
+// A search large enough to need more than one block of search nodes (a block
+// holds 5000), so that the cleanup has to go through each. The shapes are
+// staggered and the routing is polyline, so every vertex sees many others.
+TEST(SearchStateLargeSearch, NoneAfterSearchOfSeveralBlocks) {
+    Router router(PolyLineRouting);
+    const int size = 12;
+    for (int row = 0; row < size; ++row) {
+        for (int col = 0; col < size; ++col) {
+            const double x = col * 100 + (row % 2) * 50;
+            const double y = row * 100;
+            Rectangle rectangle(Point(x, y), Point(x + 60, y + 60));
+            new ShapeRef(&router, rectangle);
+        }
+    }
+    new ConnRef(&router, ConnEnd(Point(-20, -20)),
+            ConnEnd(Point(size * 100 + 40, size * 100)));
+
+    router.processTransaction();
+    ASSERT_EQ(verticesWithSearchState(&router), 0u);
+}
