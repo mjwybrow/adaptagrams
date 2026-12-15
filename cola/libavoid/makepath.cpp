@@ -103,11 +103,10 @@ class AStarPathPrivate
         // these in blocks 
         ANode *newANode(const ANode& node, const bool addToPending = true)
         {
-            const size_t blockSize = 5000;
             if ((m_available_array_index + 1 > m_available_array_size) ||
-                    (m_available_node_index >= blockSize))
+                    (m_available_node_index >= kBlockSize))
             {
-                m_available_nodes.push_back(new ANode[blockSize]);
+                m_available_nodes.push_back(new ANode[kBlockSize]);
                 ++m_available_array_size;
                 m_available_node_index = 0;
                 m_available_array_index = m_available_array_size - 1;
@@ -122,6 +121,31 @@ class AStarPathPrivate
             }
             return newNode;
         }
+        // Empties the search lists of the vertices this search used.  Every
+        // entry in them points to a node from newANode(), and each node knows
+        // its vertex, so clearing the lists of each node's vertex leaves no
+        // entry behind.  Clearing every vertex of the router instead would
+        // cost the size of the whole graph for each search, and so
+        // connectors x vertices for a transaction, while a search usually
+        // explores a small part of the graph.
+        void clearSearchLists(void)
+        {
+            for (size_t block = 0; block < m_available_nodes.size(); ++block)
+            {
+                // All blocks but the last one are full.
+                size_t used = m_available_node_index;
+                if (block + 1 < m_available_nodes.size())
+                {
+                    used = kBlockSize;
+                }
+                for (size_t i = 0; i < used; ++i)
+                {
+                    VertInf *inf = m_available_nodes[block][i].inf;
+                    inf->aStarDoneNodes.clear();
+                    inf->aStarPendingNodes.clear();
+                }
+            }
+        }
         void search(ConnRef *lineRef, VertInf *src, VertInf *tar, 
                 VertInf *start);
 
@@ -131,6 +155,7 @@ class AStarPathPrivate
         double estimatedCost(ConnRef *lineRef, const Point *last,
                 const Point& curr) const;
 
+        static const size_t kBlockSize = 5000;
         std::vector<ANode *> m_available_nodes;
         size_t m_available_array_size;
         size_t m_available_array_index;
@@ -966,6 +991,17 @@ void AStarPathPrivate::determineEndPointLocation(double dist, VertInf *start,
 //
 void AStarPathPrivate::search(ConnRef *lineRef, VertInf *src, VertInf *tar, VertInf *start)
 {
+    // The vertices keep lists of this search's nodes.  Empty them however
+    // the search ends, a throw included, so that no later search reads them.
+    struct ClearSearchListsOnExit
+    {
+        AStarPathPrivate *astar;
+        ~ClearSearchListsOnExit()
+        {
+            astar->clearSearchLists();
+        }
+    } clearOnExit = { this };
+
     ANodeCmp pendingCmp;
 
     bool isOrthogonal = (lineRef->routingType() == ConnType_Orthogonal);
@@ -1538,15 +1574,6 @@ void AStarPathPrivate::search(ConnRef *lineRef, VertInf *src, VertInf *tar, Vert
 #endif
             }
         }
-    }
-
-    // Cleanup lists used to store Done and Pending sets for each vertex.
-    VertInf *endVert = router->vertices.end();
-    for (VertInf *k = router->vertices.connsBegin(); k != endVert;
-            k = k->lstNext)
-    {
-        k->aStarDoneNodes.clear();
-        k->aStarPendingNodes.clear();
     }
 }
 

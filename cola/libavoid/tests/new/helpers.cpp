@@ -3,6 +3,21 @@
 #include <algorithm>
 #include <cstdio>
 
+size_t verticesWithSearchState(Router *router)
+{
+    size_t count = 0;
+    for (VertInf *vertex = router->vertices.connsBegin();
+            vertex != router->vertices.end(); vertex = vertex->lstNext)
+    {
+        if (!vertex->aStarPendingNodes.empty() ||
+                !vertex->aStarDoneNodes.empty())
+        {
+            ++count;
+        }
+    }
+    return count;
+}
+
 std::string pointToString(const Point& p, int precision)
 {
     char buf[64];

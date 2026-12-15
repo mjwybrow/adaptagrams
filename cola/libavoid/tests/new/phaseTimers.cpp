@@ -3,6 +3,7 @@
 
 #include "libavoid/libavoid.h"
 #include "gtest/gtest.h"
+#include "helpers.h"
 /*
  * libavoid's phase timers (libavoid/timer.h), which exist only when built
  * with AVOID_PROFILE (CMake option of the same name). Without it the tests
@@ -43,28 +44,6 @@ TimerLine readTimer(Router *router, const std::string& name) {
     std::fclose(fp);
     return line;
 }
-
-// A router that aborts the transaction the first time it reports progress
-// in phase `abortPhase`.
-class AbortingRouter : public Router {
-public:
-    AbortingRouter(unsigned int abortPhase)
-        : Router(OrthogonalRouting), m_abort_phase(abortPhase) {}
-
-    bool aborted = false;
-
-    bool shouldContinueTransactionWithProgress(unsigned int,
-            unsigned int phaseNumber, unsigned int, double) override {
-        if (phaseNumber == m_abort_phase && !aborted) {
-            aborted = true;
-            return false;
-        }
-        return true;
-    }
-
-private:
-    unsigned int m_abort_phase;
-};
 
 // Two connectors between points, one horizontal and one vertical, crossing
 // in the middle. With a crossing penalty this small, going around costs more
