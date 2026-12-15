@@ -1182,6 +1182,14 @@ void AStarPathPrivate::search(ConnRef *lineRef, VertInf *src, VertInf *tar, Vert
     }
     else
     {
+        // Without rubber-band routing, start is the connector's source
+        // vertex or one of its checkpoints, and only the previous segment of
+        // its checkpoint path sets start->pathNext: other connectors'
+        // searches skip the endpoint and checkpoint vertices that aren't
+        // their target, and the hyperedge spanning tree clears the pathNext
+        // it sets (https://github.com/Aksem/adaptagrams/issues/59). With
+        // rubber-band routing, start is a vertex of the previous route, and
+        // pathNext is whatever the last search through it left.
         if (start->pathNext)
         {
             // If we are doing checkpoint routing and have already done one

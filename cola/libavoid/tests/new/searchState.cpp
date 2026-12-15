@@ -1,3 +1,6 @@
+#include <set>
+#include <string>
+
 #include "libavoid/libavoid.h"
 #include "gtest/gtest.h"
 #include "helpers.h"
@@ -144,3 +147,175 @@ TEST(SearchStateLargeSearch, NoneAfterSearchOfSeveralBlocks) {
     router.processTransaction();
     ASSERT_EQ(verticesWithSearchState(&router), 0u);
 }
+
+// ---- Hyperedge rerouting --------------------------------------------------
+// Orthogonal hyperedge rerouting builds a minimum terminal spanning tree. It
+// sets pathNext and other fields on the router's vertices, some to temporary
+// vertices that it frees when the tree is done. A later search reads
+// pathNext of the vertex it starts from, and must not find the tree's.
+// Reproduces https://github.com/Aksem/adaptagrams/issues/59.
+
+namespace {
+
+// The number of vertices of `router` that refer to memory outside its graph:
+// a pathNext or orthogonal partner that isn't in the router's vertex list,
+// such as a vertex that was freed, or any tree root pointer, which only the
+// spanning tree sets, to memory it frees when it ends. The count misses a
+// pointer to freed memory that a new vertex reuses: AddressSanitizer catches
+// the read then.
+size_t verticesReferringOutsideTheGraph(Router *router) {
+    std::set<const VertInf *> live;
+    for (VertInf *vertex = router->vertices.connsBegin();
+            vertex != router->vertices.end(); vertex = vertex->lstNext) {
+        live.insert(vertex);
+    }
+    size_t count = 0;
+    for (const VertInf *vertex : live) {
+        count += (vertex->pathNext && !live.count(vertex->pathNext)) ||
+                (vertex->m_orthogonalPartner &&
+                        !live.count(vertex->m_orthogonalPartner)) ||
+                vertex->treeRootPointer();
+    }
+    return count;
+}
+
+enum class Registration { Terminals, Junction };
+
+struct HyperedgeCase {
+    Registration registration;
+    bool improve;  // improveHyperedgeRoutesMovingJunctions
+};
+
+std::string hyperedgeCaseName(
+        const ::testing::TestParamInfo<HyperedgeCase>& info) {
+    return std::string(info.param.registration == Registration::Terminals ?
+                    "Terminals" : "Junction") +
+            (info.param.improve ? "_Improved" : "_NotImproved");
+}
+
+}  // namespace
+
+// Three shapes with a centre pin each, at (0, 0), (400, 0) and (200, 300),
+// 60 wide and high, and a hyperedge between their pins. The parameter says
+// whether the hyperedge is registered for rerouting as a list of terminals
+// or through a junction at (230, 100) that the pins are connected to, and
+// whether the hyperedge improver runs after the rerouting.
+class SearchStateAfterHyperedgeRerouting
+        : public ::testing::TestWithParam<HyperedgeCase> {
+protected:
+    void SetUp() override {
+        router = new Router(OrthogonalRouting);
+        router->setRoutingOption(improveHyperedgeRoutesMovingJunctions,
+                GetParam().improve);
+        router->setRoutingOption(
+                improveHyperedgeRoutesMovingAddingAndDeletingJunctions, false);
+        const double corners[3][2] = { { 0, 0 }, { 400, 0 }, { 200, 300 } };
+        if (GetParam().registration == Registration::Junction) {
+            junction = new JunctionRef(router, Point(230, 100));
+        }
+        for (const auto& corner : corners) {
+            Rectangle rectangle(Point(corner[0], corner[1]),
+                    Point(corner[0] + 60, corner[1] + 60));
+            ShapeRef *shape = new ShapeRef(router, rectangle);
+            addCentrePin(shape, 1, ConnDirAll);
+            terminals.push_back(ConnEnd(shape, 1));
+            if (junction) {
+                new ConnRef(router, ConnEnd(shape, 1), ConnEnd(junction));
+            }
+        }
+    }
+
+    void TearDown() override {
+        delete router;
+    }
+
+    void registerHyperedge() {
+        if (junction) {
+            router->hyperedgeRerouter()->registerHyperedgeForRerouting(
+                    junction);
+        } else {
+            router->hyperedgeRerouter()->registerHyperedgeForRerouting(
+                    terminals);
+        }
+    }
+
+    Router *router;
+    ConnEndList terminals;
+    JunctionRef *junction = nullptr;
+};
+
+// A connector from a free point between the terminals, where the tree turns,
+// is routed again in the transaction after the rerouting. Without the fix,
+// with the terminals registered as a list, pathNext of the connector's
+// source vertex pointed to a temporary vertex of the tree, and its search
+// read the freed vertex. With a junction, only the count of vertices
+// referring outside the graph failed.
+TEST_P(SearchStateAfterHyperedgeRerouting, ConnectorWhereTheTreeTurns) {
+    ConnRef *conn = new ConnRef(router, ConnEnd(Point(230, 150)),
+            ConnEnd(Point(230, 500)));
+    Rectangle blockRectangle(Point(150, 400), Point(310, 450));
+    ShapeRef *block = new ShapeRef(router, blockRectangle);
+    router->processTransaction();
+
+    registerHyperedge();
+    router->processTransaction();
+    EXPECT_EQ(verticesReferringOutsideTheGraph(router), 0u);
+    ASSERT_EQ(conn->src()->pathNext, nullptr);
+
+    // Moving the block routes the connector again.
+    router->moveShape(block, 0, 10);
+    router->processTransaction();
+    EXPECT_TRUE(conn->hasValidRoute());
+}
+
+// A connector from a free point on a straight part of the tree is routed
+// again in the transaction after the rerouting, which regenerates the
+// orthogonal visibility graph and so frees the vertices the tree went
+// through. Without the fix, pathNext of the connector's source vertex
+// pointed to one of them in every case.
+TEST_P(SearchStateAfterHyperedgeRerouting, ConnectorOnAStraightPartOfTheTree) {
+    ConnRef *conn = new ConnRef(router, ConnEnd(Point(180, 30)),
+            ConnEnd(Point(100, 30)));
+    Rectangle blockRectangle(Point(150, 600), Point(310, 650));
+    ShapeRef *block = new ShapeRef(router, blockRectangle);
+    router->processTransaction();
+
+    registerHyperedge();
+    router->processTransaction();
+    EXPECT_EQ(verticesReferringOutsideTheGraph(router), 0u);
+    ASSERT_EQ(conn->src()->pathNext, nullptr);
+
+    // The connector is routed again with the block moved.
+    router->moveShape(block, 0, 10);
+    conn->setEndpoints(ConnEnd(Point(180, 30)), ConnEnd(Point(100, 30)));
+    router->processTransaction();
+    EXPECT_TRUE(conn->hasValidRoute());
+}
+
+// With a crossing penalty, two crossing connectors are routed again after
+// the rerouting, in the same transaction. One starts from a free point
+// between the terminals, where the tree turns. Without the fix, a search
+// read a freed temporary vertex of the tree in every case.
+TEST_P(SearchStateAfterHyperedgeRerouting,
+        CrossingConnectorsInTheSameTransaction) {
+    router->setRoutingParameter(crossingPenalty, 200);
+    ConnRef *conn = new ConnRef(router, ConnEnd(Point(230, 150)),
+            ConnEnd(Point(230, 500)));
+    ConnRef *crossing = new ConnRef(router, ConnEnd(Point(100, 200)),
+            ConnEnd(Point(330, 200)));
+    router->processTransaction();
+
+    registerHyperedge();
+    router->processTransaction();
+    EXPECT_EQ(verticesReferringOutsideTheGraph(router), 0u);
+    EXPECT_TRUE(conn->hasValidRoute());
+    EXPECT_TRUE(crossing->hasValidRoute());
+}
+
+INSTANTIATE_TEST_SUITE_P(Registrations, SearchStateAfterHyperedgeRerouting,
+        ::testing::Values(
+                HyperedgeCase{ Registration::Terminals, false },
+                HyperedgeCase{ Registration::Terminals, true },
+                HyperedgeCase{ Registration::Junction, false },
+                HyperedgeCase{ Registration::Junction, true }),
+        hyperedgeCaseName);
