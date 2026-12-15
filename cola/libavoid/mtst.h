@@ -67,7 +67,7 @@ class MinimumTerminalSpanningTree
 {
     public:
         MinimumTerminalSpanningTree(Router *router,
-                std::set<VertInf *> terminals,
+                const VertexSet& terminals,
                 JunctionHyperedgeTreeNodeMap *hyperedgeTreeJunctions = nullptr);
         ~MinimumTerminalSpanningTree();
 
@@ -104,8 +104,8 @@ class MinimumTerminalSpanningTree
 
         Router *router;
         bool isOrthogonal;
-        std::set<VertInf *> terminals;
-        std::set<VertInf *> origTerminals;
+        VertexSet terminals;
+        VertexSet origTerminals;
         JunctionHyperedgeTreeNodeMap *hyperedgeTreeJunctions;
 
         VertexNodeMap nodes;

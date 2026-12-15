@@ -57,7 +57,37 @@ typedef std::list<JunctionRef *> JunctionRefList;
 
 typedef std::list<VertInf *> VertexList;
 typedef std::set<ConnRef *> ConnRefSet;
-typedef std::set<VertInf *> VertexSet;
+
+// Orders vertices by position (x, then y), then by creation order
+// (VertInf::uniqueId), never by address. The terminal sets of hyperedge
+// rerouting use it: MinimumTerminalSpanningTree seeds its search with the
+// terminals in this order, which decides between equally short trees.
+// Ordered by address, the tree depended on heap layout and on the order in
+// which shapes were created (https://github.com/Aksem/adaptagrams/issues/48).
+//
+// Why position first, and not creation order alone: creation order is
+// history, not layout. The same diagram built in another order would get
+// another tree, and the terminals of a hyperedge registered through a
+// junction are the ends of connectors that the previous rerouting created,
+// in the order it walked the previous tree.
+//
+// Why a tie-breaker: a std::set keeps one of two elements that compare equal,
+// and the set holds vertices at one point, for example a vertex and its
+// orthogonal partner, which the tree's search adds to its terminal set. The
+// tie-breaker must tell any two vertices apart: VertID doesn't (all
+// orthogonal partners share one), the address would bring heap layout back,
+// and uniqueId does, until the id counter, shared by all routers, wraps
+// after 2^32 - 2 ids (about 46,000 a transaction in the scene of
+// performance01). After a wrap, ids no longer follow creation order, and two
+// vertices can share one; such vertices are ordered by address as a last
+// resort, so that the set never merges two vertices. So two terminals at the
+// same point, such as pins of two touching shapes, are ordered by which was
+// created first.
+struct AVOID_EXPORT CmpVertInfByPosition
+{
+    bool operator()(const VertInf *lhs, const VertInf *rhs) const;
+};
+typedef std::set<VertInf *, CmpVertInfByPosition> VertexSet;
 // The ConnEnd that a hyperedge terminal was registered with, by the
 // vertex it was resolved to.
 typedef std::map<VertInf *, ConnEnd> VertexConnEndMap;

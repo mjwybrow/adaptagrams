@@ -22,6 +22,8 @@
  * Author(s):  Michael Wybrow
 */
 
+#include <functional>
+
 #include "libavoid/hyperedge.h"
 #include "libavoid/hyperedgetree.h"
 #include "libavoid/mtst.h"
@@ -37,6 +39,26 @@
 
 
 namespace Avoid {
+
+bool CmpVertInfByPosition::operator()(const VertInf *lhs,
+        const VertInf *rhs) const
+{
+    if (lhs->point.x != rhs->point.x)
+    {
+        return lhs->point.x < rhs->point.x;
+    }
+    if (lhs->point.y != rhs->point.y)
+    {
+        return lhs->point.y < rhs->point.y;
+    }
+    if (lhs->uniqueId != rhs->uniqueId)
+    {
+        return lhs->uniqueId < rhs->uniqueId;
+    }
+    // Two vertices share an id only after the id counter wrapped (see the
+    // header). Order them anyway, so that a set never merges them.
+    return std::less<const VertInf *>()(lhs, rhs);
+}
 
 HyperedgeRerouter::HyperedgeRerouter()
     : m_router(nullptr)
