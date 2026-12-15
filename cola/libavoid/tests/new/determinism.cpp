@@ -1,14 +1,19 @@
-// Routing must not depend on where the allocator places libavoid's objects.
+// The same scene must be drawn the same way:
 //
-// Some ordered containers broke ties by comparing POINTERS, so the same scene,
-// routed twice in one process, could be drawn differently depending on heap
-// layout. Each case below is a scene reduced from a real diagram where that
-// happened. It is routed twice, once with objects at ascending addresses and
-// once at descending addresses, and both drawings must be identical.
+// - wherever the allocator places libavoid's objects. Each scene is routed
+//   twice, once with every object at ascending addresses and once at
+//   descending addresses, and both drawings must be identical. A tie broken
+//   by comparing pointers fails this whenever the tie decides the drawing.
+// - for hyperedge rerouting, whatever order its shapes and connectors were
+//   created in (the tests under "Creation order" at the end).
+//
+// Each test is a scene where the requirement was broken.
 
+#include <algorithm>
 #include <cstdlib>
 #include <new>
 #include <string>
+#include <vector>
 
 #include "gtest/gtest.h"
 #include "libavoid/libavoid.h"
@@ -136,6 +141,147 @@ TEST(Determinism, OpposedLinesBetweenOnePairOfBoxes) {
         exclusivePin(s4, 1, 1, 0.396825, ConnDirRight);
         new ConnRef(router, ConnEnd(s4, 1), ConnEnd(s1, 101), 38);
         new ConnRef(router, ConnEnd(s1, 1), ConnEnd(s4, 111), 61);
+    });
+    EXPECT_EQ(drawn.first, drawn.second);
+}
+
+
+// ---- Hyperedge rerouting ---------------------------------------------------
+// When a hyperedge has several equally short trees, HyperedgeRerouter must
+// pick the same one whatever the heap layout. The hyperedges below are
+// symmetric, so a tree and its mirror image are equally short. Hyperedge
+// improvement is off, so the drawing is the rerouter's own. These tests
+// reproduce https://github.com/Aksem/adaptagrams/issues/48.
+
+namespace {
+
+const unsigned kPinClass = 1;
+
+// A 3x3 grid of shapes 100 apart, each with a pin of class kPinClass in the
+// middle of each side, created in reading order, or in reverse if `reverse`.
+std::vector<ShapeRef *> sidePinGrid(Router *router, bool reverse = false)
+{
+    router->setRoutingOption(improveHyperedgeRoutesMovingJunctions, false);
+    std::vector<ShapeRef *> shapes(9);
+    for (int n = 0; n < 9; ++n) {
+        int i = reverse ? 8 - n : n;
+        double x = (i % 3) * 100, y = (i / 3) * 100;
+        shapes[i] = box(router, i + 1, x, y, x + 40, y + 40);
+        new ShapeConnectionPin(shapes[i], kPinClass, ATTACH_POS_CENTRE, ATTACH_POS_TOP, true, 0, ConnDirUp);
+        new ShapeConnectionPin(shapes[i], kPinClass, ATTACH_POS_CENTRE, ATTACH_POS_BOTTOM, true, 0, ConnDirDown);
+        new ShapeConnectionPin(shapes[i], kPinClass, ATTACH_POS_LEFT, ATTACH_POS_CENTRE, true, 0, ConnDirLeft);
+        new ShapeConnectionPin(shapes[i], kPinClass, ATTACH_POS_RIGHT, ATTACH_POS_CENTRE, true, 0, ConnDirRight);
+    }
+    return shapes;
+}
+
+// Hyperedges of the grid, by shape index. Each is symmetric, so a tree and its
+// mirror image are equally short.
+const std::vector<std::vector<int>> kGridHyperedges = {
+    {0, 2, 6, 8}, {1, 3, 5, 7}, {0, 4, 8, 2},
+};
+
+}  // namespace
+
+// Hyperedges registered as lists of terminals: each terminal is the vertex of
+// a pin of its shape (ConnEnd::getHyperedgeVertex()).
+TEST(Determinism, HyperedgeRerouterTerminalLists) {
+    auto drawn = routeBothWays([](Router *router) {
+        std::vector<ShapeRef *> shapes = sidePinGrid(router);
+        for (const auto& hyperedge : kGridHyperedges) {
+            ConnEndList ends;
+            for (int i : hyperedge) ends.push_back(ConnEnd(shapes[i], kPinClass));
+            router->hyperedgeRerouter()->registerHyperedgeForRerouting(ends);
+        }
+    });
+    EXPECT_EQ(drawn.first, drawn.second);
+}
+
+// The same grid, with one hyperedge registered through its junction: the
+// terminals are the vertices of the connectors' ends at the pins.
+TEST(Determinism, HyperedgeRerouterJunction) {
+    auto drawn = routeBothWays([](Router *router) {
+        std::vector<ShapeRef *> shapes = sidePinGrid(router);
+        JunctionRef *junction = new JunctionRef(router, Point(70, 70));
+        for (int i : {0, 2, 6, 8})
+            new ConnRef(router, ConnEnd(shapes[i], kPinClass), ConnEnd(junction));
+        router->processTransaction();
+        router->hyperedgeRerouter()->registerHyperedgeForRerouting(junction);
+    });
+    EXPECT_EQ(drawn.first, drawn.second);
+}
+
+// ---- Creation order --------------------------------------------------------
+// HyperedgeRerouter must pick the same tree whatever order the shapes and
+// connectors were created in. Each scene is created in two orders, and both
+// must give the same routes. Both passes allocate at ascending addresses, so
+// that address order follows creation order, as it mostly does with a real
+// allocator: a tie broken by address or by creation order fails these tests.
+// Connector ids depend on creation order, and so may the direction of a
+// route, so the routes are compared as a sorted list, each written in the
+// direction whose text sorts first. These tests reproduce
+// https://github.com/Aksem/adaptagrams/issues/48.
+
+namespace {
+
+std::string routesInAnyOrder(Router *router)
+{
+    std::vector<std::string> routes;
+    for (ConnRef *conn : router->connRefs) {
+        Polygon route = conn->displayRoute();
+        std::string forward = routeToString(route);
+        std::reverse(route.ps.begin(), route.ps.end());
+        routes.push_back(std::min(forward, routeToString(route)));
+    }
+    std::sort(routes.begin(), routes.end());
+    std::string out;
+    for (const std::string& route : routes) out += route + '\n';
+    return out;
+}
+
+// Routes `scene(router, reverse)` for reverse false and true, and returns
+// both drawings.
+template <typename Scene>
+std::pair<std::string, std::string> routeInBothCreationOrders(Scene scene)
+{
+    std::string drawn[2];
+    for (int reverse = 0; reverse < 2; ++reverse) {
+        arena::begin(false);
+        Router *router = new Router(OrthogonalRouting);
+        scene(router, reverse == 1);
+        router->processTransaction();
+        std::string inArena = routesInAnyOrder(router);
+        arena::end();
+        // Copy it out of the arena, which the next pass overwrites.
+        drawn[reverse].assign(inArena.data(), inArena.size());
+    }
+    return { drawn[0], drawn[1] };
+}
+
+}  // namespace
+
+TEST(Determinism, HyperedgeRerouterTerminalListsCreationOrder) {
+    auto drawn = routeInBothCreationOrders([](Router *router, bool reverse) {
+        std::vector<ShapeRef *> shapes = sidePinGrid(router, reverse);
+        for (const auto& hyperedge : kGridHyperedges) {
+            ConnEndList ends;
+            for (int i : hyperedge) ends.push_back(ConnEnd(shapes[i], kPinClass));
+            router->hyperedgeRerouter()->registerHyperedgeForRerouting(ends);
+        }
+    });
+    EXPECT_EQ(drawn.first, drawn.second);
+}
+
+TEST(Determinism, HyperedgeRerouterJunctionCreationOrder) {
+    auto drawn = routeInBothCreationOrders([](Router *router, bool reverse) {
+        std::vector<ShapeRef *> shapes = sidePinGrid(router, reverse);
+        JunctionRef *junction = new JunctionRef(router, Point(70, 70));
+        std::vector<int> terminals = {0, 2, 6, 8};
+        if (reverse) std::reverse(terminals.begin(), terminals.end());
+        for (int i : terminals)
+            new ConnRef(router, ConnEnd(shapes[i], kPinClass), ConnEnd(junction));
+        router->processTransaction();
+        router->hyperedgeRerouter()->registerHyperedgeForRerouting(junction);
     });
     EXPECT_EQ(drawn.first, drawn.second);
 }

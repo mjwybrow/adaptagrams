@@ -74,7 +74,7 @@ struct delete_vertex
 
 
 MinimumTerminalSpanningTree::MinimumTerminalSpanningTree(Router *router,
-        std::set<VertInf *> terminals, JunctionHyperedgeTreeNodeMap *hyperedgeTreeJunctions)
+        const VertexSet& terminals, JunctionHyperedgeTreeNodeMap *hyperedgeTreeJunctions)
     : router(router),
       isOrthogonal(true),
       terminals(terminals),
@@ -124,7 +124,7 @@ VertexSetList::iterator MinimumTerminalSpanningTree::findSet(VertInf *vertex)
 void MinimumTerminalSpanningTree::unionSets(VertexSetList::iterator s1,
         VertexSetList::iterator s2)
 {
-    std::set<VertInf *> s = *s1;
+    VertexSet s = *s1;
     s.insert(s2->begin(), s2->end());
 
     allsets.erase(s1);
@@ -298,7 +298,7 @@ void MinimumTerminalSpanningTree::constructSequential(void)
     if (router->debugHandler())
     {
         router->debugHandler()->beginningHyperedgeReroutingWithEndpoints(
-                terminals);
+                std::set<VertInf *>(terminals.begin(), terminals.end()));
     }
 #endif
 
@@ -312,7 +312,7 @@ void MinimumTerminalSpanningTree::constructSequential(void)
         k->pathNext = nullptr;
         k->setSPTFRoot(k);
     }
-    for (std::set<VertInf *>::iterator ti = terminals.begin();
+    for (VertexSet::iterator ti = terminals.begin();
             ti != terminals.end(); ++ti)
     {
         VertInf *t = *ti;
@@ -655,12 +655,12 @@ void MinimumTerminalSpanningTree::constructInterleaved(void)
     if (router->debugHandler())
     {
         router->debugHandler()->beginningHyperedgeReroutingWithEndpoints(
-                terminals);
+                std::set<VertInf *>(terminals.begin(), terminals.end()));
     }
 #endif
 
     COLA_ASSERT(rootVertexPointers.empty());
-    for (std::set<VertInf *>::iterator ti = terminals.begin();
+    for (VertexSet::iterator ti = terminals.begin();
             ti != terminals.end(); ++ti)
     {
         VertInf *t = *ti;
@@ -700,6 +700,10 @@ void MinimumTerminalSpanningTree::constructInterleaved(void)
 #ifndef NDEBUG
             VertexPair ends = realVerticesCountingPartners(e);
 #endif
+            // Both roots are non-null, so the lookups below can compare
+            // them: an edge enters beHeap only between two trees with
+            // roots, and after each commit that prunes trees (sets a root
+            // to nullptr), removeInvalidBridgingEdges() drops their edges.
             COLA_ASSERT(origTerminals.find(ends.first->treeRoot()) != origTerminals.end());
             COLA_ASSERT(origTerminals.find(ends.second->treeRoot()) != origTerminals.end());
 
@@ -991,6 +995,11 @@ VertexPair MinimumTerminalSpanningTree::
 void MinimumTerminalSpanningTree::commitToBridgingEdge(EdgeInf *e)
 {
     VertexPair ends = realVerticesCountingPartners(e);
+    // Comparing addresses here doesn't make the tree depend on heap layout
+    // (https://github.com/Aksem/adaptagrams/issues/48): the root that is kept
+    // only names the joined tree. Roots are only compared with each other or
+    // with nullptr and looked up in origTerminals, from which the other root
+    // is erased.
     VertInf *newRoot = std::min(ends.first->treeRoot(), ends.second->treeRoot());
     VertInf *oldRoot = std::max(ends.first->treeRoot(), ends.second->treeRoot());
 
@@ -1012,7 +1021,7 @@ void MinimumTerminalSpanningTree::commitToBridgingEdge(EdgeInf *e)
     if (router->debugHandler())
     {
         router->debugHandler()->mtstCommitToEdge(vert1, vert2, true);
-        for (std::set<VertInf *>::iterator ti = terminals.begin();
+        for (VertexSet::iterator ti = terminals.begin();
                 ti != terminals.end(); ++ti)
         {
             drawForest(*ti, nullptr);
@@ -1079,7 +1088,7 @@ void MinimumTerminalSpanningTree::commitToBridgingEdge(EdgeInf *e)
     vHeap = vHeapNew;
 
     // Reset all terminals to zero.
-    for (std::set<VertInf *>::iterator v2 = terminals.begin();
+    for (VertexSet::iterator v2 = terminals.begin();
             v2 != terminals.end(); ++v2)
     {
         COLA_ASSERT((*v2)->sptfDist == 0);
