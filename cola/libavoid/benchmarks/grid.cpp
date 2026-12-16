@@ -9,6 +9,13 @@
 //
 // Arguments: the number of columns and rows. Each pair of neighbours has
 // five connectors, each between pins of its own class on facing sides.
+//
+// GridFewConnectors is the same grid with connectors in its middle row only:
+// a large diagram in which few connectors are routed. Most of its routing is
+// work on the whole diagram, which the connectors' own work hides in Grid:
+// building the visibility graph, which covers every shape (every transaction
+// builds it again), and checking each added shape against every pin
+// (Router::adjustContainsWithAdd()), shapes × pins.
 
 #include <vector>
 
@@ -22,7 +29,9 @@ const double kShapeSize = 100;
 const double kShapeSpacing = 300;
 const int kConnectorsPerPair = 5;
 
-Router *makeGridScene(int cols, int rows)
+// Connectors join the neighbours of every row, or of the middle row only if
+// `middleRowOnly` is set.
+Router *makeGridScene(int cols, int rows, bool middleRowOnly)
 {
     Router *router = new Router(OrthogonalRouting);
     router->setRoutingParameter(segmentPenalty, 10);
@@ -54,6 +63,10 @@ Router *makeGridScene(int cols, int rows)
     }
     for (int r = 0; r < rows; ++r)
     {
+        if (middleRowOnly && (r != rows / 2))
+        {
+            continue;
+        }
         for (int c = 0; c + 1 < cols; ++c)
         {
             for (int k = 0; k < kConnectorsPerPair; ++k)
@@ -70,10 +83,21 @@ void Grid(benchmark::State& state)
 {
     int cols = (int) state.range(0);
     int rows = (int) state.range(1);
-    bench::runRouting(state, [=]() { return makeGridScene(cols, rows); });
+    bench::runRouting(state,
+            [=]() { return makeGridScene(cols, rows, false); });
+}
+
+void GridFewConnectors(benchmark::State& state)
+{
+    int cols = (int) state.range(0);
+    int rows = (int) state.range(1);
+    bench::runRouting(state,
+            [=]() { return makeGridScene(cols, rows, true); });
 }
 
 }
 
 BENCHMARK(Grid)->ArgNames({"cols", "rows"})->Args({20, 20})
+    ->Unit(benchmark::kMillisecond);
+BENCHMARK(GridFewConnectors)->ArgNames({"cols", "rows"})->Args({30, 40})
     ->Unit(benchmark::kMillisecond);
