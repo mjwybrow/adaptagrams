@@ -820,6 +820,29 @@ void MinimumTerminalSpanningTree::constructInterleaved(void)
     COLA_ASSERT(origTerminals.size() == 1);
     TIMER_STOP(router);
 
+    // Clear what the tree set on the router's vertices, which outlive it
+    // (https://github.com/Aksem/adaptagrams/issues/59). m_orthogonalPartner
+    // and some pathNext point to the partner vertices freed below, and
+    // m_treeRoot to the root pointers freed below. The other pathNext are
+    // cleared too, although they point to real vertices:
+    // AStarPath::search() takes pathNext of its start vertex as the end of
+    // an earlier checkpoint segment and follows it. A connector rerouted
+    // later in this transaction (for crossings) would follow it into the
+    // tree. By the next transaction the real vertex can be freed:
+    // regenerating the orthogonal visibility graph frees its vertices, and
+    // the terminals of a hyperedge registered through a junction are
+    // endpoints of the connectors that the rerouting deletes. Every vertex is
+    // visited, as in the initialisation above: the tree keeps no list of the
+    // vertices it reached, and one pass costs far less than the tree's
+    // search.
+    for (VertInf *k = router->vertices.connsBegin(); k != endVert;
+            k = k->lstNext)
+    {
+        k->pathNext = nullptr;
+        k->setTreeRootPointer(nullptr);
+        k->m_orthogonalPartner = nullptr;
+    }
+
     // Free Root Vertex Points from all vertices.
     for (std::list<VertInf **>::iterator curr = rootVertexPointers.begin();
             curr != rootVertexPointers.end(); ++curr)
