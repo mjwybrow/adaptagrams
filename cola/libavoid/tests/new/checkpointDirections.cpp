@@ -82,6 +82,71 @@ void expectValidRoute(ConnRef *conn)
     }
 }
 
+// The unit vector from a point towards its side `dir`, one of ConnDirUp,
+// ConnDirDown, ConnDirLeft and ConnDirRight.
+Point unitTowards(ConnDirFlags dir)
+{
+    switch (dir)
+    {
+        case ConnDirUp: return Point(0, -1);
+        case ConnDirDown: return Point(0, 1);
+        case ConnDirLeft: return Point(-1, 0);
+        case ConnDirRight: return Point(1, 0);
+        default:
+            ADD_FAILURE() << "Not a single side: " << dirsToString(dir);
+            return Point(0, 0);
+    }
+}
+
+// Adds to `markers` an arrow for each side in `dirs`, pointing the way the
+// route has to go: for arrival, from that side into `cp`; for departure, from
+// `cp` out towards that side. With several sides in `dirs`, the route has to
+// use only one of them, so the other arrows can lie off the route.
+// outputDiagramSVG() doesn't draw checkpoints, so without the arrows the SVG
+// shows neither where the checkpoint is nor which sides were requested.
+void addDirectionMarkers(LineReps& markers, const Point& cp, DirKind kind,
+        ConnDirFlags dirs)
+{
+    const double length = 40;
+    const double head = 8;
+    for (ConnDirFlags side : { ConnDirUp, ConnDirDown, ConnDirLeft, ConnDirRight })
+    {
+        if (!(dirs & side))
+        {
+            continue;
+        }
+        Point u = unitTowards(side);
+        Point outer(cp.x + length * u.x, cp.y + length * u.y);
+        bool arrival = (kind == DirKind::Arrival);
+        Point from = arrival ? outer : cp;
+        Point to = arrival ? cp : outer;
+        // The direction of travel, and the two strokes of the arrowhead at
+        // `to`, each 45 degrees off the shaft.
+        double dx = arrival ? -u.x : u.x;
+        double dy = arrival ? -u.y : u.y;
+        markers.push_back({ from, to });
+        markers.push_back({ to, Point(to.x - head * (dx + dy), to.y - head * (dy - dx)) });
+        markers.push_back({ to, Point(to.x - head * (dx - dy), to.y - head * (dy + dx)) });
+    }
+}
+
+// Writes the diagram of `router`, with `markers`, to an SVG file named after
+// the running test: its full gtest name with each '/' replaced by '_', e.g.
+// CheckpointDirectionsTests_CheckpointDirections_RouteUsesRequestedSideOfCheckpoint_ArrivalUp_src0x0_dst400x400.
+// The full name keeps the instantiation prefix and the parameter name, so
+// every case gets its own file and the file name is what --gtest_filter
+// matches. A '/' left in it would put the file in a directory that doesn't
+// exist, and outputDiagramSVG() skips a file it can't open without an error.
+// The rest of the test names in this file are letters, digits and '_'.
+void writeSvg(Router *router, LineReps *markers = nullptr)
+{
+    const ::testing::TestInfo *info =
+            ::testing::UnitTest::GetInstance()->current_test_info();
+    std::string name = std::string(info->test_suite_name()) + "_" + info->name();
+    std::replace(name.begin(), name.end(), '/', '_');
+    router->outputDiagramSVG(IMAGE_OUTPUT_PATH "output/" + name, markers);
+}
+
 // One checkpoint with either the arrival or the departure direction
 // restricted to `dir`; the other one is ConnDirAll.
 struct CheckpointDirParam
@@ -136,6 +201,9 @@ TEST_P(CheckpointDirections, RouteUsesRequestedSideOfCheckpoint) {
     }
     conn->setRoutingCheckpoints(checkpoints);
     router->processTransaction();
+    LineReps markers;
+    addDirectionMarkers(markers, kCheckpoint, p.kind, p.dir);
+    writeSvg(router.get(), &markers);
 
     expectValidRoute(conn);
     expectNeighbourOnSide(conn->displayRoute(), kCheckpoint, p.kind, p.dir);
@@ -211,6 +279,10 @@ TEST_P(CheckpointBothDirections, RouteUsesRequestedSidesOfCheckpoint) {
     };
     conn->setRoutingCheckpoints(checkpoints);
     router->processTransaction();
+    LineReps markers;
+    addDirectionMarkers(markers, kCheckpoint, DirKind::Arrival, p.arrival);
+    addDirectionMarkers(markers, kCheckpoint, DirKind::Departure, p.departure);
+    writeSvg(router.get(), &markers);
 
     expectValidRoute(conn);
     Polygon route = conn->displayRoute();
@@ -284,6 +356,9 @@ TEST_P(CheckpointDirectionsPolyLine, RouteUsesRequestedSideOfCheckpoint) {
     }
     conn->setRoutingCheckpoints(checkpoints);
     router->processTransaction();
+    LineReps markers;
+    addDirectionMarkers(markers, kCheckpoint, p.kind, p.dir);
+    writeSvg(router.get(), &markers);
 
     expectValidRoute(conn);
     expectNeighbourOnSide(conn->displayRoute(), kCheckpoint, p.kind, p.dir);
@@ -321,6 +396,7 @@ TEST(CheckpointDirectionsControl, PinConnDirUpLeavesTowardsSmallerY) {
     addCentrePin(shape, 1, ConnDirUp);
     ConnRef *conn = new ConnRef(router.get(), ConnEnd(shape, 1), ConnEnd(Point(400, 400)));
     router->processTransaction();
+    writeSvg(router.get());
 
     Polygon route = conn->displayRoute();
     ASSERT_GE(route.size(), 2u);
