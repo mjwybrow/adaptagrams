@@ -28,6 +28,7 @@
 #include <cmath>
 #include <set>
 #include <list>
+#include <iterator>
 #include <algorithm>
 
 #include "libavoid/router.h"
@@ -1229,8 +1230,39 @@ class SegmentListWrapper
     public:
         LineSegment *insert(LineSegment segment)
         {
+            // Only segments on the same line (same pos) can overlap, and
+            // both sweeps insert the segments of a line together, in one
+            // batch of events at that position, with batches in increasing
+            // position (compare_events() sorts by pos first). So the
+            // segments that can overlap are those at the end of the list.
+            // Scanning the whole list would compare every horizontal segment
+            // found so far: segments² for the vertical sweep. A map of lists
+            // keyed by position (mjwybrow/adaptagrams#90) would find the line
+            // without relying on the insertion order, but allocates a node
+            // per line and needs a flat list kept in step with it for list()
+            // and sort().
+            //
+            // The scan runs forward from the line's first segment because
+            // the last overlapping segment in list order survives a merge,
+            // and it keeps its shapeSide, which decides the IDs of vertices
+            // created on the line later, and so the routes (see the tests in
+            // visibilityGraphMerges.cpp).
+            //
+            // If a segment were inserted after a line of greater position,
+            // the assertion fails in debug builds. In release builds it
+            // isn't merged with the segments of its line inserted before
+            // that other line, so the graph gets overlapping segments
+            // instead of one.
+            COLA_ASSERT(_list.empty() || (_list.back().pos <= segment.pos));
+            SegmentList::iterator lineBegin = _list.end();
+            while ((lineBegin != _list.begin()) &&
+                    (std::prev(lineBegin)->pos == segment.pos))
+            {
+                --lineBegin;
+            }
+
             SegmentList::iterator found = _list.end();
-            for (SegmentList::iterator curr = _list.begin();
+            for (SegmentList::iterator curr = lineBegin;
                     curr != _list.end(); ++curr)
             {
                 if (curr->overlaps(segment))
