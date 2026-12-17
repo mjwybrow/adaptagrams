@@ -217,6 +217,10 @@ if (BUILD_TESTING)
         orthogonal/shapesWithPins
         junctionMerge
         transactionsOff
+        connectionPinCost
+        fixedRoute
+        transformConnectionPins
+        moveShapeOntoItself
     )
     foreach(TEST_CASE IN LISTS NEW_TEST_CASES)
         set(TARGET_NAME "")

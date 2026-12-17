@@ -393,3 +393,102 @@ TEST(HyperedgeRerouterRouteState, DISABLED_NewConnectorsReportTheirRoute) {
         }
     }
 }
+
+// ---- The route of an orthogonal connector that no path reaches -------------
+
+namespace {
+
+struct FallbackCase {
+    std::string name;
+    // The walled-in end is a shape's pin; otherwise it's a free point.
+    bool pinEnd;
+    // The walled-in end is the connector's source; otherwise its destination.
+    bool walledInSource;
+    // The other end lines up with the walled-in one, so that a straight line
+    // between them is orthogonal.
+    bool aligned;
+};
+
+std::string fallbackCaseName(
+        const ::testing::TestParamInfo<FallbackCase>& info) {
+    return info.param.name;
+}
+
+void PrintTo(const FallbackCase& param, std::ostream* os) {
+    *os << param.name;
+}
+
+class OrthogonalFallbackRoute : public ::testing::TestWithParam<FallbackCase> {
+};
+
+}  // namespace
+
+// Four shapes form a closed wall around (100, 100)-(200, 200); one end of an
+// orthogonal connector lies inside, at (150, 150) or on the centre pin of a
+// shape there, and the other outside. No path exists, and the connector
+// reports hasValidRoute() false. Its route still joins its two ends, with
+// only horizontal and vertical segments, as for every orthogonal connector:
+// nudging relies on that (see #73).
+//
+// The cases where the two ends don't line up reproduce
+// analysis/orthogonal-fallback-route: the route is a single diagonal segment
+// between the two ends. They are disabled until it is fixed.
+TEST_P(OrthogonalFallbackRoute, IsOrthogonal) {
+    const FallbackCase& param = GetParam();
+    Router router(OrthogonalRouting);
+    // ShapeRef takes a non-const polygon, so each wall is copied.
+    const Rectangle walls[] = {
+        Rectangle(Point(80, 80), Point(220, 100)),
+        Rectangle(Point(80, 200), Point(220, 220)),
+        Rectangle(Point(80, 80), Point(100, 220)),
+        Rectangle(Point(200, 80), Point(220, 220)),
+    };
+    for (Rectangle wall : walls) {
+        new ShapeRef(&router, wall);
+    }
+    ConnEnd inside(Point(150, 150));
+    if (param.pinEnd) {
+        Rectangle innerRect(Point(130, 130), Point(170, 170));
+        ShapeRef *inner = new ShapeRef(&router, innerRect);
+        addCentrePin(inner, 1, ConnDirAll);
+        inside = ConnEnd(inner, 1);
+    }
+    ConnEnd outside(Point(400, param.aligned ? 150 : 300));
+    ConnRef *conn = param.walledInSource ?
+            new ConnRef(&router, inside, outside) :
+            new ConnRef(&router, outside, inside);
+    router.processTransaction();
+    router.outputDiagramSVG(IMAGE_OUTPUT_PATH
+            "output/OrthogonalFallbackRoute_IsOrthogonal_" + param.name);
+
+    EXPECT_FALSE(conn->hasValidRoute());
+    const Polygon& route = conn->displayRoute();
+    ASSERT_GE(route.size(), 2u);
+    const Point& insidePoint = param.walledInSource ?
+            route.at(0) : route.at(route.size() - 1);
+    const Point& outsidePoint = param.walledInSource ?
+            route.at(route.size() - 1) : route.at(0);
+    EXPECT_TRUE(insidePoint.equals(Point(150, 150)))
+            << routeToString(route);
+    EXPECT_TRUE(outsidePoint.equals(Point(400, param.aligned ? 150 : 300)))
+            << routeToString(route);
+    EXPECT_TRUE(isOrthogonalRoute(route)) << routeToString(route);
+}
+
+INSTANTIATE_TEST_SUITE_P(Aligned, OrthogonalFallbackRoute,
+        ::testing::Values(
+            FallbackCase{"PointSourceAligned", false, true, true},
+            FallbackCase{"PointDestinationAligned", false, false, true},
+            FallbackCase{"PinSourceAligned", true, true, true},
+            FallbackCase{"PinDestinationAligned", true, false, true}),
+        fallbackCaseName);
+
+// Disabled until the route of an orthogonal connector without a path is
+// orthogonal.
+INSTANTIATE_TEST_SUITE_P(DISABLED_NotAligned, OrthogonalFallbackRoute,
+        ::testing::Values(
+            FallbackCase{"PointSourceNotAligned", false, true, false},
+            FallbackCase{"PointDestinationNotAligned", false, false, false},
+            FallbackCase{"PinSourceNotAligned", true, true, false},
+            FallbackCase{"PinDestinationNotAligned", true, false, false}),
+        fallbackCaseName);
