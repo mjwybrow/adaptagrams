@@ -285,3 +285,45 @@ TEST(Determinism, HyperedgeRerouterJunctionCreationOrder) {
     });
     EXPECT_EQ(drawn.first, drawn.second);
 }
+
+// ---- Hyperedge improvement --------------------------------------------------
+// Hyperedge improvement, which runs at the end of each transaction, must give
+// the same drawing whatever the heap layout: the same routes, and the same
+// ids for the connectors it creates. The scenes are the grid above with
+// improvement on (sidePinGrid() turns it off).
+
+// Three hyperedges, each through one junction, with major improvement
+// (improveHyperedgeRoutesMovingAddingAndDeletingJunctions), which creates
+// connectors. Fails today: the routes are the same, but the connectors the
+// improver creates get their ids in another order. Disabled until it is
+// fixed.
+TEST(Determinism, DISABLED_HyperedgeImprovementMovingAddingAndDeletingJunctions) {
+    auto drawn = routeBothWays([](Router *router) {
+        std::vector<ShapeRef *> shapes = sidePinGrid(router);
+        router->setRoutingOption(improveHyperedgeRoutesMovingJunctions, true);
+        router->setRoutingOption(
+                improveHyperedgeRoutesMovingAddingAndDeletingJunctions, true);
+        for (const auto& hyperedge : kGridHyperedges) {
+            JunctionRef *junction = new JunctionRef(router, Point(170, 170));
+            for (int i : hyperedge)
+                new ConnRef(router, ConnEnd(shapes[i], kPinClass), ConnEnd(junction));
+        }
+    });
+    EXPECT_EQ(drawn.first, drawn.second);
+}
+
+// One hyperedge registered with the HyperedgeRerouter as a list of
+// terminals, then improved by improveHyperedgeRoutesMovingJunctions (on by
+// default). Fails today: the route of the connector between the two
+// junctions is reversed in one of the two address orders, so it starts at
+// its destination junction. Disabled until it is fixed.
+TEST(Determinism, DISABLED_HyperedgeImprovementAfterRerouting) {
+    auto drawn = routeBothWays([](Router *router) {
+        std::vector<ShapeRef *> shapes = sidePinGrid(router);
+        router->setRoutingOption(improveHyperedgeRoutesMovingJunctions, true);
+        ConnEndList ends;
+        for (int i : {0, 2, 6, 8}) ends.push_back(ConnEnd(shapes[i], kPinClass));
+        router->hyperedgeRerouter()->registerHyperedgeForRerouting(ends);
+    });
+    EXPECT_EQ(drawn.first, drawn.second);
+}

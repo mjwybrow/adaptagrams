@@ -402,3 +402,94 @@ TEST(CheckpointDirectionsControl, PinConnDirUpLeavesTowardsSmallerY) {
     ASSERT_GE(route.size(), 2u);
     EXPECT_LT(route.ps[1].y, route.ps[0].y) << routeToString(route);
 }
+
+// ---- Nothing beyond the checkpoint -----------------------------------------
+// A checkpoint direction that points to a side where no shape or connector
+// point lies beyond the checkpoint: the source and the target both lie on
+// the opposite side. The route must still leave (or arrive) on the requested
+// side, turning beyond the checkpoint. Each direction is tested for arrival
+// and departure, with nothing beyond the checkpoint and, as a control, with
+// a small shape beyond it, 100 away, which gives the route a place to turn.
+
+namespace {
+
+struct BeyondParam
+{
+    DirKind kind;
+    ConnDirFlags dir;
+    bool shapeBeyond;
+};
+
+void PrintTo(const BeyondParam& p, std::ostream *os)
+{
+    *os << kindName(p.kind) << dirsToString(p.dir)
+        << (p.shapeBeyond ? " with a shape beyond" : "");
+}
+
+std::vector<BeyondParam> beyondCases(bool shapeBeyond)
+{
+    std::vector<BeyondParam> cases;
+    for (DirKind kind : { DirKind::Arrival, DirKind::Departure })
+    {
+        for (ConnDirFlags dir : { ConnDirUp, ConnDirDown, ConnDirLeft, ConnDirRight })
+        {
+            cases.push_back({ kind, dir, shapeBeyond });
+        }
+    }
+    return cases;
+}
+
+std::string beyondName(const ::testing::TestParamInfo<BeyondParam>& info)
+{
+    return kindName(info.param.kind) + dirsToString(info.param.dir, "");
+}
+
+}  // namespace
+
+class CheckpointDirectionBeyondOutermostPoint
+    : public ::testing::TestWithParam<BeyondParam> {
+};
+
+TEST_P(CheckpointDirectionBeyondOutermostPoint, RouteUsesRequestedSideOfCheckpoint) {
+    const BeyondParam& p = GetParam();
+    // The source and the target lie 200 from the checkpoint on the side
+    // opposite to `dir`, 200 to either side of the line through it.
+    Point u = unitTowards(p.dir);
+    Point back(kCheckpoint.x - 200 * u.x, kCheckpoint.y - 200 * u.y);
+    Point across(u.y, u.x);
+    Point src(back.x - 200 * across.x, back.y - 200 * across.y);
+    Point dst(back.x + 200 * across.x, back.y + 200 * across.y);
+
+    auto router = std::unique_ptr<Router>(new Router(OrthogonalRouting));
+    if (p.shapeBeyond)
+    {
+        Point c(kCheckpoint.x + 100 * u.x, kCheckpoint.y + 100 * u.y);
+        Rectangle rect(Point(c.x - 10, c.y - 10), Point(c.x + 10, c.y + 10));
+        new ShapeRef(router.get(), rect);
+    }
+    ConnRef *conn = new ConnRef(router.get(), ConnEnd(src), ConnEnd(dst));
+    if (p.kind == DirKind::Arrival)
+    {
+        conn->setRoutingCheckpoints({ Checkpoint(kCheckpoint, p.dir, ConnDirAll) });
+    }
+    else
+    {
+        conn->setRoutingCheckpoints({ Checkpoint(kCheckpoint, ConnDirAll, p.dir) });
+    }
+    router->processTransaction();
+    LineReps markers;
+    addDirectionMarkers(markers, kCheckpoint, p.kind, p.dir);
+    writeSvg(router.get(), &markers);
+
+    expectValidRoute(conn);
+    expectNeighbourOnSide(conn->displayRoute(), kCheckpoint, p.kind, p.dir);
+}
+
+INSTANTIATE_TEST_SUITE_P(ShapeBeyond, CheckpointDirectionBeyondOutermostPoint,
+        ::testing::ValuesIn(beyondCases(true)), beyondName);
+
+// Fails today: departing toward the empty side gives an invalid route that
+// ends in a diagonal segment, and arriving from it skips the checkpoint
+// while the route reports valid. Disabled until it is fixed.
+INSTANTIATE_TEST_SUITE_P(DISABLED_NothingBeyond, CheckpointDirectionBeyondOutermostPoint,
+        ::testing::ValuesIn(beyondCases(false)), beyondName);
