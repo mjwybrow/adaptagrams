@@ -488,8 +488,9 @@ TEST_P(CheckpointDirectionBeyondOutermostPoint, RouteUsesRequestedSideOfCheckpoi
 INSTANTIATE_TEST_SUITE_P(ShapeBeyond, CheckpointDirectionBeyondOutermostPoint,
         ::testing::ValuesIn(beyondCases(true)), beyondName);
 
-// Fails today: departing toward the empty side gives an invalid route that
-// ends in a diagonal segment, and arriving from it skips the checkpoint
-// while the route reports valid. Disabled until it is fixed.
+// Reproduces https://github.com/Aksem/adaptagrams/issues/75: departing toward
+// the empty side gives an invalid route that ends in a diagonal segment, and
+// arriving from it skips the checkpoint while the route reports valid.
+// Disabled until it is fixed.
 INSTANTIATE_TEST_SUITE_P(DISABLED_NothingBeyond, CheckpointDirectionBeyondOutermostPoint,
         ::testing::ValuesIn(beyondCases(false)), beyondName);

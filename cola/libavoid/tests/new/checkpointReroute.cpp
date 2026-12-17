@@ -112,9 +112,9 @@ class CheckpointWithCrossingPenalty : public ::testing::TestWithParam<double> {
 // ids and its routing parameters come from a random sequence of edits, reduced
 // automatically.
 //
-// Fails today with a penalty of 50: the route leaves out the checkpoint,
-// (1265, 100) (1265, 440) (800, 440) (800, 7). Without a penalty it passes
-// through it.
+// Reproduces https://github.com/Aksem/adaptagrams/issues/71 with a penalty of
+// 50: the route leaves out the checkpoint, (1265, 100) (1265, 440) (800, 440)
+// (800, 7). Without a penalty it passes through it.
 TEST_P(CheckpointWithCrossingPenalty, RouteKeepsItsCheckpoint) {
     Router router(OrthogonalRouting);
     router.setRoutingParameter(idealNudgingDistance, 4);

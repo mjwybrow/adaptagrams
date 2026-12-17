@@ -294,9 +294,9 @@ TEST(Determinism, HyperedgeRerouterJunctionCreationOrder) {
 
 // Three hyperedges, each through one junction, with major improvement
 // (improveHyperedgeRoutesMovingAddingAndDeletingJunctions), which creates
-// connectors. Fails today: the routes are the same, but the connectors the
-// improver creates get their ids in another order. Disabled until it is
-// fixed.
+// connectors. Reproduces https://github.com/Aksem/adaptagrams/issues/76: the
+// routes are the same, but the connectors the improver creates get their ids
+// in another order. Disabled until it is fixed.
 TEST(Determinism, DISABLED_HyperedgeImprovementMovingAddingAndDeletingJunctions) {
     auto drawn = routeBothWays([](Router *router) {
         std::vector<ShapeRef *> shapes = sidePinGrid(router);
@@ -312,11 +312,12 @@ TEST(Determinism, DISABLED_HyperedgeImprovementMovingAddingAndDeletingJunctions)
     EXPECT_EQ(drawn.first, drawn.second);
 }
 
-// One hyperedge registered with the HyperedgeRerouter as a list of
-// terminals, then improved by improveHyperedgeRoutesMovingJunctions (on by
-// default). Fails today: the route of the connector between the two
-// junctions is reversed in one of the two address orders, so it starts at
-// its destination junction. Disabled until it is fixed.
+// One hyperedge registered with the HyperedgeRerouter as a list of terminals,
+// then improved by improveHyperedgeRoutesMovingJunctions (on by default).
+// Reproduces https://github.com/Aksem/adaptagrams/issues/76: the route of the
+// connector between the two junctions is reversed in one of the two address
+// orders, so it starts at its destination junction. Disabled until it is
+// fixed.
 TEST(Determinism, DISABLED_HyperedgeImprovementAfterRerouting) {
     auto drawn = routeBothWays([](Router *router) {
         std::vector<ShapeRef *> shapes = sidePinGrid(router);

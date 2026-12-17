@@ -300,9 +300,9 @@ TEST(HasValidRouteHyperedgeRerouting,
 // creates connectors between the junctions. Every shape can be reached, so
 // every connector has a valid route.
 //
-// Fails today: the two connectors the improver creates report
-// hasValidRoute() false until the next transaction. Disabled until it is
-// fixed.
+// Reproduces https://github.com/Aksem/adaptagrams/issues/67: the two
+// connectors the improver creates report hasValidRoute() false until the next
+// transaction. Disabled until it is fixed.
 TEST(HasValidRouteHyperedgeImprovement,
         DISABLED_TrueForConnectorsImprovementCreates) {
     Router router(OrthogonalRouting);
@@ -343,9 +343,10 @@ TEST(HasValidRouteHyperedgeImprovement,
 // through `outer` without being attached to it reports
 // hasCrossingObstacles().
 //
-// Fails today: until the next transaction routes them again, the new
-// connectors have an empty route(), report needsRepaint() false, and report
-// no crossing. Disabled until it is fixed.
+// Reproduces https://github.com/Aksem/adaptagrams/issues/66: until the next
+// transaction routes them again, the new connectors have an empty route(),
+// report needsRepaint() false, and report no crossing. Disabled until it is
+// fixed.
 TEST(HyperedgeRerouterRouteState, DISABLED_NewConnectorsReportTheirRoute) {
     Router router(OrthogonalRouting);
     auto addShape = [&](double x, double y, double size) {

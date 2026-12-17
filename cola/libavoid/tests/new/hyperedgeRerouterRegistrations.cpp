@@ -19,8 +19,9 @@ protected:
         router = new Router(OrthogonalRouting);
         rerouter = router->hyperedgeRerouter();
         // The rerouter can put a junction on a terminal, and improving such a
-        // hyperedge leaks tree nodes (analysis/hyperedge-improver-leaks).
-        // These tests are about registrations, so leave improvement out.
+        // hyperedge leaks tree nodes
+        // (https://github.com/Aksem/adaptagrams/issues/50). These tests are
+        // about registrations, so leave improvement out.
         router->setRoutingOption(improveHyperedgeRoutesMovingJunctions, false);
         const double pos[4][2] = {{0, 80}, {300, 0}, {300, 160}, {300, 300}};
         for (int i = 0; i < 4; ++i) {

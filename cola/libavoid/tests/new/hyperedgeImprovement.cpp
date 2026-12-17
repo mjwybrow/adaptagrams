@@ -47,8 +47,9 @@ ShapeRef *addShapeWithCentrePin(Router& router, double x, double y) {
 // two shapes to its right. Improvement moves the junction toward the two
 // shapes; the connector to s0 then runs from the junction to s0.
 //
-// Fails today: the connector to s0 keeps its zero-length route at
-// (20, 500), and s0 is left unconnected. Disabled until it is fixed.
+// Reproduces https://github.com/Aksem/adaptagrams/issues/77: the connector to
+// s0 keeps its zero-length route at (20, 500), and s0 is left unconnected.
+// Disabled until it is fixed.
 TEST(HyperedgeImprovement, DISABLED_JunctionMovedOffAPinKeepsItsConnectors) {
     Router router(OrthogonalRouting);
     ShapeRef *s0 = addShapeWithCentrePin(router, 0, 480);
@@ -71,8 +72,9 @@ TEST(HyperedgeImprovement, DISABLED_JunctionMovedOffAPinKeepsItsConnectors) {
 // joins them and shape C to their right. Improvement moves the junction onto
 // B's pin.
 //
-// Fails today: the connector to B keeps its route from (70, 20), where the
-// junction was. Disabled until it is fixed.
+// Reproduces https://github.com/Aksem/adaptagrams/issues/77: the connector to
+// B keeps its route from (70, 20), where the junction was. Disabled until it
+// is fixed.
 TEST(HyperedgeImprovement, DISABLED_JunctionMovedOntoAPinKeepsItsConnectors) {
     Router router(OrthogonalRouting);
     Rectangle ra(Point(0, 0), Point(40, 40));

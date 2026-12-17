@@ -44,9 +44,10 @@ TEST(JunctionMerge, TwoConnectorsBecomeOne) {
 // connector ends, but they belong to one connector. The merge must not read
 // memory it freed.
 //
-// Fails today in Debug builds with AddressSanitizer: the merge deletes the
-// connector and then reads one of its ConnEnds (heap-use-after-free). Other
-// builds report nothing. Disabled until it is fixed.
+// Reproduces https://github.com/Aksem/adaptagrams/issues/78 in Debug builds
+// with AddressSanitizer: the merge deletes the connector and then reads one of
+// its ConnEnds (heap-use-after-free). Other builds report nothing. Disabled
+// until it is fixed.
 TEST(JunctionMerge, DISABLED_ConnectorWithBothEndsOnTheJunction) {
     Router router(OrthogonalRouting);
     JunctionRef *junction = new JunctionRef(&router, Point(100, 50));

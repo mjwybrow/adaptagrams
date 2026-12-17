@@ -86,8 +86,9 @@ INSTANTIATE_TEST_SUITE_P(Pins, ShapeWithPins,
         pinSidesName);
 
 // Pins on two opposite sides across the connector's way, top and bottom.
-// Fails today: A* finds no path, and the route is the straight line
-// (0, 100) (500, 100) through the shape. Disabled until it is fixed.
+// Reproduces https://github.com/Aksem/adaptagrams/issues/80: A* finds no path,
+// and the route is the straight line (0, 100) (500, 100) through the shape.
+// Disabled until it is fixed.
 INSTANTIATE_TEST_SUITE_P(DISABLED_PinsAboveAndBelow, ShapeWithPins,
         ::testing::Values(
             PinSides{ "TopAndBottom", { ConnDirUp, ConnDirDown }, false },

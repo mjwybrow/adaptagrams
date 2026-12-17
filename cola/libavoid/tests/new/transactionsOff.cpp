@@ -15,10 +15,10 @@ using namespace Avoid;
 // The constructor's setEndpoints() processes the change at once; the
 // connector must then be routed between its ends.
 //
-// Fails today: the constructor sets up its reroute flag only after
-// setEndpoints() has routed the connector, so Debug builds fail
-// `m_reroute_flag_ptr != nullptr` in ConnRef::generatePath(). Release builds
-// pass. Disabled until it is fixed.
+// Reproduces https://github.com/Aksem/adaptagrams/issues/87: the constructor
+// sets up its reroute flag only after setEndpoints() has routed the connector,
+// so Debug builds fail `m_reroute_flag_ptr != nullptr` in
+// ConnRef::generatePath(). Release builds pass. Disabled until it is fixed.
 TEST(TransactionsOff, DISABLED_ConnectorCreatedWithEndpointsIsRouted) {
     Router router(OrthogonalRouting);
     router.setTransactionUse(false);
@@ -39,9 +39,10 @@ TEST(TransactionsOff, DISABLED_ConnectorCreatedWithEndpointsIsRouted) {
 // creates a junction during the transaction; the transaction must complete,
 // and every connector must have a route.
 //
-// Fails today: the new junction's pin starts a nested transaction, which
-// runs the improver again, which creates another junction, until the stack
-// overflows. Disabled until it is fixed.
+// Reproduces https://github.com/Aksem/adaptagrams/issues/87: the new
+// junction's pin starts a nested transaction, which runs the improver again,
+// which creates another junction, until the stack overflows. Disabled until it
+// is fixed.
 TEST(TransactionsOff, DISABLED_HyperedgeImprovementCompletes) {
     Router router(OrthogonalRouting);
     router.setRoutingOption(
