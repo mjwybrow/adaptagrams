@@ -159,9 +159,10 @@ std::string routesWithUnrelatedConnector(unsigned int unrelatedId) {
 // then 85539, which doesn't; both are larger than the other two ids, so their
 // order is the same. The routes must be the same.
 //
-// Fails today: with 65539 nudging treats the unrelated connector as if it
-// were connector 3, and pulls connector 1's vertical segment from x = 218
-// onto the unrelated connector's at x = 166. Disabled until it is fixed.
+// Reproduces https://github.com/Aksem/adaptagrams/issues/91: with 65539
+// nudging treats the unrelated connector as if it were connector 3, and pulls
+// connector 1's vertical segment from x = 218 onto the unrelated connector's
+// at x = 166. Disabled until it is fixed.
 TEST(SharedPathPairs, DISABLED_UnrelatedConnectorIgnoresIdModulo65536) {
     EXPECT_EQ(routesWithUnrelatedConnector(65539),
             routesWithUnrelatedConnector(85539));

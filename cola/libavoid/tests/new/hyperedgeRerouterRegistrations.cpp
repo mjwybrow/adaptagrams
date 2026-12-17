@@ -273,10 +273,11 @@ TEST_F(HyperedgeRerouterRegistrationsDeathTest, TerminalOnMissingPinClass) {
 // pin and with a non-exclusive one. Improvement is off, as in the tests
 // above.
 //
-// Fails today: Debug builds fail `currVert != nullptr` in
-// MinimumTerminalSpanningTree::buildHyperedgeTreeToRoot(); Release builds
-// warn that a ConnEnd is uninitialised and write a connector with a route of
-// no points. Disabled until it is fixed.
+// Reproduces https://github.com/Aksem/adaptagrams/issues/93: Debug builds fail
+// `currVert != nullptr` in
+// MinimumTerminalSpanningTree::buildHyperedgeTreeToRoot(); Release builds warn
+// that a ConnEnd is uninitialised and write a connector with a route of no
+// points. Disabled until it is fixed.
 
 class HyperedgeRerouterSharedPin : public ::testing::TestWithParam<bool> {
 };

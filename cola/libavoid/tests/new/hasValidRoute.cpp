@@ -241,9 +241,9 @@ TEST(HasValidRouteAfterAbort, DISABLED_FalseForAConnectorWithoutARoute) {
 // transaction completes, no terminal is left out while others are
 // connected, and no connector to an unreachable pin reports a valid route.
 //
-// Fails today: Debug builds fail `origTerminals.size() == 1` in
-// MinimumTerminalSpanningTree, and Release builds crash. Disabled until it is
-// fixed.
+// Reproduces https://github.com/Aksem/adaptagrams/issues/92: Debug builds fail
+// `origTerminals.size() == 1` in MinimumTerminalSpanningTree, and Release
+// builds crash. Disabled until it is fixed.
 TEST(HasValidRouteHyperedgeRerouting,
         DISABLED_FalseForConnectorsToUnreachablePins) {
     Router router(OrthogonalRouting);
