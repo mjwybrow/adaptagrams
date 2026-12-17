@@ -195,3 +195,201 @@ TEST_F(HasValidRoute, MultipleConnectorsCrossingIndependent) {
     EXPECT_TRUE(crossingConn->hasCrossingObstacles());
     EXPECT_FALSE(freeConn->hasCrossingObstacles());
 }
+
+// --- hasValidRoute after an aborted transaction ---
+
+// Two polyline connectors cross around a shape, with a crossing penalty, and
+// the transaction is aborted while crossing connectors are rerouted. What an
+// aborted transaction promises about routes isn't decided; whatever it is, a
+// connector without a route doesn't report a valid one.
+//
+// Reproduces https://github.com/Aksem/adaptagrams/issues/62: one of the two
+// connectors has an empty route and hasValidRoute() true. Disabled until it
+// is fixed.
+TEST(HasValidRouteAfterAbort, DISABLED_FalseForAConnectorWithoutARoute) {
+    AbortingRouter router(TransactionPhaseRerouteSearch, PolyLineRouting);
+    router.setRoutingParameter(segmentPenalty, 10);
+    router.setRoutingParameter(crossingPenalty, 50);
+    Rectangle rectangle(Point(180, 180), Point(220, 220));
+    new ShapeRef(&router, rectangle);
+    ConnRef *a = new ConnRef(&router, ConnEnd(Point(0, 100)),
+            ConnEnd(Point(400, 300)));
+    ConnRef *b = new ConnRef(&router, ConnEnd(Point(0, 300)),
+            ConnEnd(Point(400, 100)));
+
+    router.processTransaction();
+    ASSERT_TRUE(router.aborted);
+
+    for (ConnRef *conn : { a, b }) {
+        if (conn->displayRoute().size() < 2) {
+            EXPECT_FALSE(conn->hasValidRoute()) << "connector " << conn->id()
+                    << ": " << routeToString(conn->displayRoute());
+        }
+    }
+}
+
+// --- hasValidRoute of connectors that hyperedge routing creates ---
+
+// A hyperedge registered with the HyperedgeRerouter as a list of three
+// terminals. Two of them are walled-in pins as in
+// FalseWhenPinDirectionsPreventRouting, which no route can reach; the third
+// is free. The test doesn't use that test's fixture: with the pin it adds to
+// every shape and its routing parameters, a Release build completes the
+// transaction and the test passes. What the rerouter does with such a
+// hyperedge isn't decided: it may leave it as it is, or connect the
+// terminals it can't reach with a route that isn't valid. Either way, the
+// transaction completes, no terminal is left out while others are
+// connected, and no connector to an unreachable pin reports a valid route.
+//
+// Reproduces https://github.com/Aksem/adaptagrams/issues/92: Debug builds fail
+// `origTerminals.size() == 1` in MinimumTerminalSpanningTree, and Release
+// builds crash. Disabled until it is fixed.
+TEST(HasValidRouteHyperedgeRerouting,
+        DISABLED_FalseForConnectorsToUnreachablePins) {
+    Router router(OrthogonalRouting);
+    router.setRoutingParameter(shapeBufferDistance, 16);
+    auto addShape = [&](Point topLeft, Point bottomRight) {
+        Rectangle rectangle(topLeft, bottomRight);
+        return new ShapeRef(&router, rectangle);
+    };
+    ShapeRef *left = addShape({ 100, 100 }, { 200, 200 });
+    addCentrePin(left, 1, ConnDirLeft);
+    ShapeRef *right = addShape({ 400, 100 }, { 500, 200 });
+    addCentrePin(right, 1, ConnDirRight);
+    addShape({ 0, 50 }, { 84, 250 });
+    addShape({ 516, 50 }, { 600, 250 });
+    addShape({ 0, 0 }, { 600, 84 });
+    addShape({ 0, 216 }, { 600, 300 });
+    ShapeRef *third = addShape({ 250, 400 }, { 290, 440 });
+    addCentrePin(third, 1, ConnDirAll);
+
+    ConnEndList terminals = { ConnEnd(left, 1), ConnEnd(right, 1),
+            ConnEnd(third, 1) };
+    router.hyperedgeRerouter()->registerHyperedgeForRerouting(terminals);
+    router.processTransaction();
+
+    ConnRefList created =
+            router.hyperedgeRerouter()->newAndDeletedObjectLists(0)
+            .newConnectorList;
+    if (created.empty()) {
+        return;
+    }
+    for (ShapeRef *terminal : { left, right, third }) {
+        bool connected = false;
+        for (ConnRef *conn : created) {
+            auto ends = conn->endpointConnEnds();
+            connected = connected || ends.first.shape() == terminal ||
+                    ends.second.shape() == terminal;
+        }
+        EXPECT_TRUE(connected) << "shape " << terminal->id();
+    }
+    for (ConnRef *conn : created) {
+        auto ends = conn->endpointConnEnds();
+        for (ShapeRef *unreachable : { left, right }) {
+            if (ends.first.shape() == unreachable ||
+                    ends.second.shape() == unreachable) {
+                EXPECT_FALSE(conn->hasValidRoute()) << "connector "
+                        << conn->id() << " to shape " << unreachable->id();
+            }
+        }
+    }
+}
+
+// A junction with a fixed position joins five shapes, and hyperedge
+// improvement may add and delete junctions. It splits the junction and
+// creates connectors between the junctions. Every shape can be reached, so
+// every connector has a valid route.
+//
+// Reproduces https://github.com/Aksem/adaptagrams/issues/67: the two
+// connectors the improver creates report hasValidRoute() false until the next
+// transaction. Disabled until it is fixed.
+TEST(HasValidRouteHyperedgeImprovement,
+        DISABLED_TrueForConnectorsImprovementCreates) {
+    Router router(OrthogonalRouting);
+    router.setRoutingOption(
+            improveHyperedgeRoutesMovingAddingAndDeletingJunctions, true);
+    const double corners[5][2] = {
+        { 0, 180 }, { 180, 400 }, { 180, 0 }, { 500, 100 }, { 500, 260 } };
+    std::vector<ShapeRef *> shapes;
+    for (const auto& corner : corners) {
+        Rectangle rectangle(Point(corner[0], corner[1]),
+                Point(corner[0] + 40, corner[1] + 40));
+        shapes.push_back(new ShapeRef(&router, rectangle));
+        addCentrePin(shapes.back(), 1, ConnDirAll);
+    }
+    JunctionRef *junction = new JunctionRef(&router, Point(200, 200));
+    junction->setPositionFixed(true);
+    for (ShapeRef *shape : shapes) {
+        new ConnRef(&router, ConnEnd(junction), ConnEnd(shape, 1));
+    }
+
+    router.processTransaction();
+
+    ASSERT_FALSE(router.newAndDeletedObjectListsFromHyperedgeImprovement()
+            .newConnectorList.empty()) << "the junction wasn't split";
+    for (ConnRef *conn : router.connRefs) {
+        EXPECT_TRUE(conn->hasValidRoute()) << "connector " << conn->id()
+                << ": " << routeToString(conn->displayRoute());
+    }
+}
+
+// ---- State of the connectors HyperedgeRerouter creates ---------------------
+// A hyperedge over four terminals, registered as a list of terminals; one of
+// them, `inner`, lies inside the shape of another, `outer`, so the hyperedge
+// has to run through `outer`. Right after the transaction that reroutes it,
+// each new connector must report the state normal routing gives it:
+// route() has at least two points (setFixedExistingRoute() and crossing
+// improvement read it), needsRepaint() is true, and a connector that runs
+// through `outer` without being attached to it reports
+// hasCrossingObstacles().
+//
+// Reproduces https://github.com/Aksem/adaptagrams/issues/66: until the next
+// transaction routes them again, the new connectors have an empty route(),
+// report needsRepaint() false, and report no crossing. Disabled until it is
+// fixed.
+TEST(HyperedgeRerouterRouteState, DISABLED_NewConnectorsReportTheirRoute) {
+    Router router(OrthogonalRouting);
+    auto addShape = [&](double x, double y, double size) {
+        Rectangle rect(Point(x, y), Point(x + size, y + size));
+        ShapeRef *shape = new ShapeRef(&router, rect);
+        addCentrePin(shape, 1, ConnDirAll);
+        return shape;
+    };
+    ShapeRef *outer = addShape(0, 0, 200);
+    ShapeRef *inner = addShape(20, 20, 40);
+    ShapeRef *right = addShape(400, 0, 40);
+    ShapeRef *below = addShape(400, 300, 40);
+    router.processTransaction();
+
+    ConnEndList terminals = { ConnEnd(inner, 1), ConnEnd(outer, 1),
+            ConnEnd(right, 1), ConnEnd(below, 1) };
+    size_t index =
+            router.hyperedgeRerouter()->registerHyperedgeForRerouting(terminals);
+    router.processTransaction();
+    router.outputDiagramSVG(IMAGE_OUTPUT_PATH
+            "output/HyperedgeRerouterRouteState_NewConnectorsReportTheirRoute");
+
+    const Box outerBox = outer->polygon().offsetBoundingBox(0);
+    HyperedgeNewAndDeletedObjectLists lists =
+            router.hyperedgeRerouter()->newAndDeletedObjectLists(index);
+    ASSERT_FALSE(lists.newConnectorList.empty());
+    for (ConnRef *conn : lists.newConnectorList) {
+        SCOPED_TRACE("connector " + std::to_string(conn->id()) + ": " +
+                routeToString(conn->displayRoute()));
+        EXPECT_GE(conn->route().size(), 2u);
+        EXPECT_TRUE(conn->needsRepaint());
+
+        std::pair<ConnEnd, ConnEnd> ends = conn->endpointConnEnds();
+        bool attachedToOuter = ends.first.shape() == outer ||
+                ends.second.shape() == outer;
+        bool throughOuter = false;
+        for (const Point& p : conn->displayRoute().ps) {
+            throughOuter = throughOuter || (p.x > outerBox.min.x &&
+                    p.x < outerBox.max.x && p.y > outerBox.min.y &&
+                    p.y < outerBox.max.y);
+        }
+        if (throughOuter && !attachedToOuter) {
+            EXPECT_TRUE(conn->hasCrossingObstacles());
+        }
+    }
+}

@@ -19,8 +19,9 @@ protected:
         router = new Router(OrthogonalRouting);
         rerouter = router->hyperedgeRerouter();
         // The rerouter can put a junction on a terminal, and improving such a
-        // hyperedge leaks tree nodes (analysis/hyperedge-improver-leaks).
-        // These tests are about registrations, so leave improvement out.
+        // hyperedge leaks tree nodes
+        // (https://github.com/Aksem/adaptagrams/issues/50). These tests are
+        // about registrations, so leave improvement out.
         router->setRoutingOption(improveHyperedgeRoutesMovingJunctions, false);
         const double pos[4][2] = {{0, 80}, {300, 0}, {300, 160}, {300, 300}};
         for (int i = 0; i < 4; ++i) {
@@ -260,3 +261,73 @@ TEST_F(HyperedgeRerouterRegistrationsDeathTest, TerminalOnMissingPinClass) {
 #endif
     (void) index;
 }
+
+// ---- Two connectors of a junction to the same pin -------------------------
+// A hyperedge registered through its junction, where two of the junction's
+// connectors end at the same pin of shape A and the third at shape B. Nothing
+// in the API forbids this, and with a non-exclusive pin normal routing
+// connects both (an exclusive pin takes only one of them, with a warning).
+// Rerouting must complete and keep both shapes connected: every new
+// connector has a route of at least two points, none runs from a junction to
+// itself, and both A and B are the end of a new connector. With an exclusive
+// pin and with a non-exclusive one. Improvement is off, as in the tests
+// above.
+//
+// Reproduces https://github.com/Aksem/adaptagrams/issues/93: Debug builds fail
+// `currVert != nullptr` in
+// MinimumTerminalSpanningTree::buildHyperedgeTreeToRoot(); Release builds warn
+// that a ConnEnd is uninitialised and write a connector with a route of no
+// points. Disabled until it is fixed.
+
+class HyperedgeRerouterSharedPin : public ::testing::TestWithParam<bool> {
+};
+
+TEST_P(HyperedgeRerouterSharedPin, DISABLED_BothShapesStayConnected) {
+    const bool exclusive = GetParam();
+    Router router(OrthogonalRouting);
+    router.setRoutingOption(improveHyperedgeRoutesMovingJunctions, false);
+    auto addShape = [&](double x, double y) {
+        Rectangle rect(Point(x, y), Point(x + 40, y + 40));
+        ShapeRef *shape = new ShapeRef(&router, rect);
+        addCentrePin(shape, 1, ConnDirAll)->setExclusive(exclusive);
+        return shape;
+    };
+    ShapeRef *a = addShape(0, 0);
+    ShapeRef *b = addShape(300, 100);
+    JunctionRef *junction = new JunctionRef(&router, Point(150, 50));
+    new ConnRef(&router, ConnEnd(junction), ConnEnd(a, 1));
+    new ConnRef(&router, ConnEnd(junction), ConnEnd(a, 1));
+    new ConnRef(&router, ConnEnd(junction), ConnEnd(b, 1));
+    router.processTransaction();
+
+    size_t index =
+            router.hyperedgeRerouter()->registerHyperedgeForRerouting(junction);
+    router.processTransaction();
+    router.outputDiagramSVG(IMAGE_OUTPUT_PATH
+            "output/HyperedgeRerouterSharedPin_BothShapesStayConnected_" +
+            std::string(exclusive ? "Exclusive" : "NotExclusive"));
+
+    HyperedgeNewAndDeletedObjectLists lists =
+            router.hyperedgeRerouter()->newAndDeletedObjectLists(index);
+    std::vector<ShapeRef *> attached;
+    for (ConnRef *conn : lists.newConnectorList) {
+        EXPECT_GE(conn->displayRoute().size(), 2u) << "connector "
+                << conn->id() << ": " << routeToString(conn->displayRoute());
+        std::pair<ConnEnd, ConnEnd> ends = conn->endpointConnEnds();
+        EXPECT_FALSE(ends.first.type() == ConnEndJunction &&
+                ends.first.junction() == ends.second.junction())
+                << "connector " << conn->id() << " joins a junction to itself";
+        for (const ConnEnd *end : {&ends.first, &ends.second}) {
+            if (end->type() == ConnEndShapePin) {
+                attached.push_back(end->shape());
+            }
+        }
+    }
+    EXPECT_NE(std::find(attached.begin(), attached.end(), a), attached.end());
+    EXPECT_NE(std::find(attached.begin(), attached.end(), b), attached.end());
+}
+
+INSTANTIATE_TEST_SUITE_P(Pin, HyperedgeRerouterSharedPin, ::testing::Bool(),
+        [](const ::testing::TestParamInfo<bool>& info) {
+            return info.param ? "Exclusive" : "NotExclusive";
+        });

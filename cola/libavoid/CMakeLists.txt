@@ -213,6 +213,10 @@ if (BUILD_TESTING)
         searchState
         rubberBandRouting
         visibilityGraphMerges
+        hyperedgeImprovement
+        orthogonal/shapesWithPins
+        junctionMerge
+        transactionsOff
     )
     foreach(TEST_CASE IN LISTS NEW_TEST_CASES)
         set(TARGET_NAME "")

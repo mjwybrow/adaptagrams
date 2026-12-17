@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="22 -1 1346 969">
+<g inkscape:groupmode="layer" inkscape:label="ShapesRect">
+<rect id="rect-73" x="830" y="500" width="70" height="60" style="stroke-width: 1px; stroke: black; fill: grey; stroke-opacity: 0.5; fill-opacity: 0.4;" />
+<rect id="rect-24" x="480" y="900" width="70" height="60" style="stroke-width: 1px; stroke: black; fill: grey; stroke-opacity: 0.5; fill-opacity: 0.4;" />
+<rect id="rect-23" x="30" y="870" width="70" height="60" style="stroke-width: 1px; stroke: black; fill: grey; stroke-opacity: 0.5; fill-opacity: 0.4;" />
+<rect id="rect-22" x="1290" y="640" width="70" height="60" style="stroke-width: 1px; stroke: black; fill: grey; stroke-opacity: 0.5; fill-opacity: 0.4;" />
+<rect id="rect-20" x="890" y="700" width="70" height="60" style="stroke-width: 1px; stroke: black; fill: grey; stroke-opacity: 0.5; fill-opacity: 0.4;" />
+<rect id="rect-19" x="690" y="630" width="70" height="60" style="stroke-width: 1px; stroke: black; fill: grey; stroke-opacity: 0.5; fill-opacity: 0.4;" />
+<rect id="rect-15" x="680" y="470" width="70" height="60" style="stroke-width: 1px; stroke: black; fill: grey; stroke-opacity: 0.5; fill-opacity: 0.4;" />
+<rect id="rect-14" x="260" y="500" width="70" height="60" style="stroke-width: 1px; stroke: black; fill: grey; stroke-opacity: 0.5; fill-opacity: 0.4;" />
+<rect id="rect-13" x="100" y="440" width="70" height="60" style="stroke-width: 1px; stroke: black; fill: grey; stroke-opacity: 0.5; fill-opacity: 0.4;" />
+<rect id="rect-9" x="480" y="270" width="70" height="60" style="stroke-width: 1px; stroke: black; fill: grey; stroke-opacity: 0.5; fill-opacity: 0.4;" />
+<rect id="rect-6" x="1230" y="40" width="70" height="60" style="stroke-width: 1px; stroke: black; fill: grey; stroke-opacity: 0.5; fill-opacity: 0.4;" />
+</g>
+<g inkscape:groupmode="layer" inkscape:label="DisplayConnectors">
+<path id="disp-59" d="M 1325 640 L 1325 398 L 200 398 L 200 307 " style="fill: none; stroke: black; stroke-width: 1px;" />
+<path id="disp-52" d="M 715 470 L 715 70 L 1230 70 " style="fill: none; stroke: black; stroke-width: 1px;" />
+<path id="disp-44" d="M 295 500 L 295 300 L 480 300 " style="fill: none; stroke: black; stroke-width: 1px;" />
+<path id="disp-37" d="M 1230 70 L 400 70 L 400 707 L 800 707 L 800 7 " style="fill: none; stroke: black; stroke-width: 1px;" />
+<path id="disp-35" d="M 295 500 L 295 402 L 800 402 L 800 307 " style="fill: none; stroke: black; stroke-width: 1px;" />
+<path id="disp-32" d="M 65 870 L 65 257 L 1000 257 " style="fill: none; stroke: black; stroke-width: 1px;" />
+</g>
+</svg>

@@ -27,11 +27,13 @@ ShapeConnectionPin *addCentrePin(ShapeRef *shape, unsigned int pinClass,
 
 // A router that aborts the transaction the first time it reports progress
 // in phase `abortPhase` (a Router::TransactionPhases value), and sets
-// `aborted`. Later transactions run to the end.
+// `aborted`. Later transactions run to the end. `flags` are the RouterFlag
+// values of the Router constructor.
 class AbortingRouter : public Router {
 public:
-    AbortingRouter(unsigned int abortPhase)
-        : Router(OrthogonalRouting), m_abort_phase(abortPhase) {}
+    AbortingRouter(unsigned int abortPhase,
+            unsigned int flags = OrthogonalRouting)
+        : Router(flags), m_abort_phase(abortPhase) {}
 
     bool aborted = false;
 
